@@ -1,0 +1,144 @@
+name: veyra
+
+services:
+  # --------------------------------------------------
+  # PostgreSQL
+  # --------------------------------------------------
+  postgres:
+    image: postgres:17-alpine
+    container_name: veyra-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - veyra-network
+
+  # --------------------------------------------------
+  # Redis
+  # --------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: veyra-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --save 60 1000
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - veyra-network
+
+  # --------------------------------------------------
+  # RustFS - S3 Object Storage
+  # --------------------------------------------------
+  storage:
+    image: rustfs/rustfs:latest
+    container_name: veyra-storage
+    restart: unless-stopped
+    command: /data
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: info
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - storage-data:/data
+    networks:
+      - veyra-network
+
+  # --------------------------------------------------
+  # RustFS Initialization
+  # --------------------------------------------------
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    container_name: veyra-rustfs-init
+    restart: "no"
+    depends_on:
+      storage:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      set -e
+
+      echo "Waiting for RustFS..."
+
+      until aws --endpoint-url http://storage:9000 s3api list-buckets >/dev/null 2>&1; do
+        sleep 2
+      done
+
+      echo "RustFS is ready."
+
+      for bucket in veyra-assets veyra-recordings; do
+        if ! aws --endpoint-url http://storage:9000 s3api head-bucket --bucket "$$bucket" 2>/dev/null; then
+          echo "Creating bucket: $$bucket"
+          aws --endpoint-url http://storage:9000 s3api create-bucket --bucket "$$bucket"
+        else
+          echo "Bucket already exists: $$bucket"
+        fi
+      done
+
+      echo "RustFS initialization completed."
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    networks:
+      - veyra-network
+
+  # --------------------------------------------------
+  # LiveKit - WebRTC SFU
+  # --------------------------------------------------
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: veyra-livekit
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: --config /etc/livekit.yaml
+    ports:
+      - "127.0.0.1:7880:7880/tcp"
+      - "127.0.0.1:7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+    volumes:
+      - ./infrastructure/livekit/livekit.yml:/etc/livekit.yaml:ro
+    networks:
+      - veyra-network
+
+# --------------------------------------------------
+# Networks
+# --------------------------------------------------
+networks:
+  veyra-network:
+    driver: bridge
+
+# --------------------------------------------------
+# Volumes
+# --------------------------------------------------
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:
