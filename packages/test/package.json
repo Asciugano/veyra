@@ -1,0 +1,36 @@
+{
+  "name": "@workspace/tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc -noEmit"
+  },
+  "exports": {
+    "./config/backend": "./src/config/backend.ts",
+    "./config/base": "./src/config/base.ts",
+    "./config/frontend": "./src/config/frontend.ts",
+    "./factories": "./src/factories/index.ts",
+    "./helpers": "./src/helpers/index.ts",
+    "./mocks": "./src/mocks/index.ts",
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "express": "^5.3.0",
+    "supertest": "^7.3.2",
+    "@workspace/eslint-config": "workspace:*",
+    "@workspace/typescript-config": "workspace:*",
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "@workspace/types": "workspace:*",
+    "@types/node": "^26.6.6"
+  },
+  "peerDependencies": {
+    "express": "^5.3.0",
+    "vitest": "^4.0.0"
+  }
+}
