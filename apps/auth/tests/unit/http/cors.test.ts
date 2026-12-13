@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
-import { createTestRequest } from "@workspace/tests/helpers"
+import { createTestRequest } from "../../../../../packages/tests/src/helpers/index.js"
 
-vi.mock("../../src/lib/auth", () => ({
+vi.mock("../../../src/lib/auth", () => ({
   auth: {},
 }))
 

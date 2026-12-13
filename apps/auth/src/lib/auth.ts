@@ -1,11 +1,6 @@
+import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { betterAuth } from "better-auth"
-
-// const adapter = new PrismaPg({
-//   connectionString: process.env.DATABASE_URL,
-// })
-// export const prisma = new PrismaClient({
-//   adapter,
-// })
+import { db } from "@workspace/db-auth"
 
 export const auth = betterAuth({
   user: {
@@ -23,9 +18,9 @@ export const auth = betterAuth({
       },
     },
   },
-  // database: prismaAdapter(prisma, {
-  //   provider: "postgresql",
-  // }),
+  database: drizzleAdapter(db, {
+    provider: "pg",
+  }),
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,

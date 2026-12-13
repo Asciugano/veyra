@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express"
 import { auth } from "../lib/auth.js"
 import { fromNodeHeaders } from "better-auth/node"
+import { UserRole } from "@workspace/types"
 
 export async function requireAuth(
   req: Request,
@@ -22,13 +23,12 @@ export async function requireAuth(
 
     req.auth = {
       userId: session.user.id,
-      userRole: session.user.role,
+      userRole: session.user.role ?? UserRole.USER,
     }
 
     next()
   } catch (err) {
-    // TODO: logger
-    console.error(err)
+    req.log.error(err)
     next(err)
   }
 }

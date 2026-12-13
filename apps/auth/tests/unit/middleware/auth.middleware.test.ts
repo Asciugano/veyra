@@ -5,7 +5,7 @@ const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
 }))
 
-vi.mock("../../src/lib/auth", () => ({
+vi.mock("../../../src/lib/auth", () => ({
   auth: {
     api: {
       getSession,
@@ -83,7 +83,7 @@ describe("requireAuth", () => {
 
     await requireAuth(req, res, next)
 
-    expect(console.error).toHaveBeenCalledWith(error)
+    expect(req.log.error).toHaveBeenCalledWith(error)
     expect(next).toHaveBeenCalledWith(error)
     expect(res.status).not.toHaveBeenCalled()
   })
