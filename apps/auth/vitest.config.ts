@@ -1,8 +1,5 @@
-import { backendConfig } from "../../packages/tests/src/config/backend.js"
+import { backendConfig } from "@workspace/tests/config/backend"
 import { defineConfig, mergeConfig } from "vitest/config"
-import { loadEnvFile } from "node:process"
-
-loadEnvFile(".env.test")
 
 export default mergeConfig(
   backendConfig,
@@ -10,6 +7,7 @@ export default mergeConfig(
     test: {
       include: ["tests/**/*.test.ts"],
       setupFiles: ["./tests/setup.ts"],
+      globalSetup: ["./tests/setup/global-setup.ts"],
       testTimeout: 15_000,
       hookTimeout: 15_000,
     },

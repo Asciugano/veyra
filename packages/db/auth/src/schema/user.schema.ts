@@ -20,6 +20,8 @@ export const user = pgTable("user", {
     .notNull(),
   role: text("role", {
     enum: Object.values(UserRole) as [UserRoleType, ...UserRoleType[]],
-  }).default(UserRole.USER),
+  })
+    .notNull()
+    .default(UserRole.USER),
   imageKey: text("image_key"),
 })

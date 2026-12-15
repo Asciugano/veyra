@@ -6,6 +6,7 @@ export type {
   Session,
   Verification,
   UserRoleType,
+  UserProfile,
 } from "@workspace/db-auth"
 
 export { UserRole } from "@workspace/db-auth"

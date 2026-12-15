@@ -1,6 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { betterAuth } from "better-auth"
 import { db } from "@workspace/db-auth"
+import { userProfile } from "../../../../packages/db/auth/src/schema/user-profile.schema.ts"
+import { randomUUIDv7 } from "node:crypto"
 
 export const auth = betterAuth({
   user: {
@@ -21,6 +23,26 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
+  advanced: {
+    database: {
+      generateId: () => randomUUIDv7(),
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (createdUser) => {
+          await db
+            .insert(userProfile)
+            .values({
+              userId: createdUser.id,
+              displayName: createdUser.name,
+            })
+            .onConflictDoNothing()
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,

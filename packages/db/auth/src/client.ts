@@ -4,7 +4,7 @@ import * as schema from "./schema/index.js"
 
 const connectionString = process.env["DATABASE_URL"]
 
-if (!connectionString) throw new Error("DATABSE_URL is not defined")
+if (!connectionString) throw new Error("DATABASE_URL is not defined")
 
 export const client = postgres(connectionString, {
   max: 10,
