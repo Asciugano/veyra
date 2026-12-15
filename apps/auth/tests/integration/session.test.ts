@@ -1,23 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import request from "supertest"
-import { sql } from "drizzle-orm"
+import { describe, expect, it } from "vitest"
 
-import { app } from "../../src/app.ts"
-import { client, db } from "@workspace/db-auth"
 import { createTestId } from "@workspace/tests/helpers"
+import { app } from "../../src/app.ts"
+import { setupIntegrationDatabase } from "./helers/databse.ts"
 
 const password = "NestoraTest123!"
 
+setupIntegrationDatabase()
+
 describe("Session", () => {
-  beforeAll(async () => {
-    // INFO: Verifica che il database sia raggiungibile.
-    await db.execute(sql`SELECT 1`)
-  })
-
-  afterAll(async () => {
-    await client.end()
-  })
-
   it("returns the current session for an authenticated user", async () => {
     const email = `session-${createTestId()}@example.test`
     const agent = request.agent(app)

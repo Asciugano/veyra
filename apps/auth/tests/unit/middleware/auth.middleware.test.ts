@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { Request, Response, NextFunction } from "express"
+import { UserRole } from "@workspace/types"
 
 const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -85,6 +86,27 @@ describe("requireAuth", () => {
 
     expect(req.log.error).toHaveBeenCalledWith(error)
     expect(next).toHaveBeenCalledWith(error)
+    expect(res.status).not.toHaveBeenCalled()
+  })
+
+  it("uses USER as default role when the session role is missing", async () => {
+    const { req, res, next } = createMocks()
+
+    getSession.mockResolvedValue({
+      user: {
+        id: "user-123",
+        role: null,
+      },
+    })
+
+    await requireAuth(req, res, next)
+
+    expect(req.auth).toEqual({
+      userId: "user-123",
+      userRole: UserRole.USER,
+    })
+
+    expect(next).toHaveBeenCalledOnce()
     expect(res.status).not.toHaveBeenCalled()
   })
 })

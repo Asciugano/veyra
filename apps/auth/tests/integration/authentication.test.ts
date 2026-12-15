@@ -1,28 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import request from "supertest"
 
 import { app } from "../../src/app.ts"
-import { client, db } from "@workspace/db-auth"
 import { createTestId } from "@workspace/tests/helpers"
-import { sql } from "drizzle-orm"
+import { setupIntegrationDatabase } from "./helers/databse.ts"
 
 const password = "VeyraTest123!"
 
+setupIntegrationDatabase()
+
 describe("Authentication", () => {
-  beforeAll(async () => {
-    await db.execute(sql`SELECT 1`)
-  })
-
-  afterAll(async () => {
-    await client.end()
-  })
-
   it("registers a new user", async () => {
-    console.log("[TEST] Starting")
-
     const email = `user-${createTestId()}@example.test`
-
-    console.log("[TEST] Sending request")
 
     const response = await request(app)
       .post("/api/auth/sign-up/email")
@@ -32,8 +21,6 @@ describe("Authentication", () => {
         email,
         password,
       })
-
-    console.log("[TEST] Response received", response.status)
 
     expect(response.status).toBe(200)
     expect(response.body.user.email).toBe(email)
