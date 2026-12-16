@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express"
 import { auth } from "../lib/auth.js"
 import { fromNodeHeaders } from "better-auth/node"
-import { UserRole } from "@workspace/types"
+import { UserRole, type UserRoleType, type AuthContext } from "@workspace/types"
 
 export async function requireAuth(
   req: Request,
@@ -30,5 +30,19 @@ export async function requireAuth(
   } catch (err) {
     req.log.error(err)
     next(err)
+  }
+}
+
+export function requireRole(...allowedRoles: UserRoleType[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.auth || !allowedRoles.includes(req.auth.userRole!)) {
+      res.status(403).json({
+        message: "You dont' have the permissions for this",
+      })
+
+      return
+    }
+
+    next()
   }
 }

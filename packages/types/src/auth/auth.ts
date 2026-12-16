@@ -7,6 +7,11 @@ export type {
   Verification,
   UserRoleType,
   UserProfile,
+  NewAccount,
+  NewSession,
+  NewUser,
+  NewUserProfile,
+  NewVerification,
 } from "@workspace/db-auth"
 
 export { UserRole } from "@workspace/db-auth"

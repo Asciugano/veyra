@@ -6,8 +6,6 @@ import { setupIntegrationDatabase } from "./helers/database.ts"
 import { eq } from "drizzle-orm"
 import { db, user, userProfile } from "@workspace/db-auth"
 
-const password = "VeyraTest123!"
-
 setupIntegrationDatabase()
 
 describe("User profile", () => {

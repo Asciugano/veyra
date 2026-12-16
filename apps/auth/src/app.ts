@@ -6,6 +6,7 @@ import { auth } from "./lib/auth.js"
 import { ErrorHandler } from "./middlewares/error-handler.ts"
 import { createHttpLogger, createLogger } from "@workspace/logger"
 import { getAllowedOrigins } from "./config/cors.ts"
+import UserRoutes from "./routes/users.route.ts"
 
 const app: Express = express()
 
@@ -32,6 +33,8 @@ app.get("/api/health", (_req, res) => {
     timestamp: new Date(),
   })
 })
+
+app.use("/users", UserRoutes)
 
 app.use(ErrorHandler)
 
