@@ -86,7 +86,7 @@ jobs:
         run: |
           printf '%s\n' \
             'DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres' \
-            > apps/auth/.env.test
+            > apps/auth/tests/.env.test
 
       - name: Run tests
         run: pnpm exec turbo run test
