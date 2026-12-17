@@ -106,7 +106,7 @@ Configure the environment variables required by the local infrastructure and app
 Start the local infrastructure:
 
 ```bash
-docker compose up --build -d
+docker compose up -d
 ```
 
 Start the authentication service:
