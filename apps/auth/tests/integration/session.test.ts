@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { createTestId } from "@workspace/tests/helpers"
 import { app } from "../../src/app.ts"
-import { setupIntegrationDatabase } from "./helers/database.ts"
+import { setupIntegrationDatabase } from "./helpers/database.ts"
 
 const password = "NestoraTest123!"
 

@@ -53,8 +53,6 @@ export default async function globalSetup(project: TestProject) {
     }
 
     project.provide("databaseUrl", databaseUrl)
-
-    console.log(`[globalSetup] Database ready: ${databaseName}`)
   } catch (error) {
     await cleanup()
     throw error

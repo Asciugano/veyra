@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import request from "supertest"
 
 import { app } from "../../src/app.ts"
-import { setupIntegrationDatabase } from "./helers/database.ts"
+import { setupIntegrationDatabase } from "./helpers/database.ts"
 import { eq } from "drizzle-orm"
 import { db, user, userProfile } from "@workspace/db-auth"
 
