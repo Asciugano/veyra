@@ -2,9 +2,12 @@ import { Router } from "express"
 import { requireAuth, requireRole } from "../middlewares/auth.middleware.ts"
 import { UserRole } from "@workspace/types"
 import {
+  deleteMe,
   deleteUser,
+  getMe,
   getUserById,
   getUsers,
+  updateMe,
   updateUser,
   updateUserRole,
 } from "../controllers/users.controller.ts"
@@ -19,13 +22,15 @@ router.put(
   requireRole(UserRole.ADMIN),
   updateUserRole
 )
-router.delete("/:id", requireAuth, requireRole(UserRole.ADMIN), deleteUser)
 
 // INFO: personal routes
-// FIX: Correggere anche nei controller
-router.get("/me", requireAuth, getUserById)
-router.patch("/me", requireAuth, updateUser)
-router.delete("/me", requireAuth, deleteUser)
+router.get("/me", requireAuth, getMe)
+router.patch("/me", requireAuth, updateMe)
+router.delete("/me", requireAuth, deleteMe)
+
+// INFO: only admin
+router.patch("/:id", requireAuth, requireRole(UserRole.ADMIN), updateUser)
+router.delete("/:id", requireAuth, requireRole(UserRole.ADMIN), deleteUser)
 
 // INFO: routes on public users
 router.get("/:id", getUserById)

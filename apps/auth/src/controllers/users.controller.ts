@@ -1,6 +1,4 @@
-import { db, user } from "@workspace/db-auth"
-import { eq } from "drizzle-orm"
-import type { NewUser } from "@workspace/types"
+import type { UpdateProfileInput } from "@workspace/types"
 import type { Request, Response } from "express"
 
 import { UserService } from "../services/user.service.ts"
@@ -17,42 +15,72 @@ export async function updateUserRole(
 ) {
   const { role } = req.body
   const { id } = req.params
-  const updated = await UserService.updateUserRole(id, role)
+  const user = await UserService.updateUserRole(id, role)
 
-  if (!updated)
+  if (!user)
     return res
       .status(404)
       .json({ message: "Unable to update the requested user" })
 
-  return res.json({ user: updated })
+  return res.json(user)
 }
 
 export async function deleteUser(req: Request<{ id: string }>, res: Response) {
-  await UserRepository.delete(req.params.id)
+  const deleted = await UserRepository.delete(req.params.id)
+  if (!deleted)
+    return res.status(404).json({ message: "Impossible to delete this user" })
 
   return res.status(204).send()
 }
 
-export async function getUserById(req: Request<{ id: string }>, res: Response) {
-  const find = await UserService.getUserById(req.params.id)
+export async function getMe(req: Request, res: Response) {
+  const user = await UserService.getUserById(req.auth?.userId!)
 
-  if (!find)
-    return res
-      .status(404)
-      .json({ message: "Unable to find the requested user" })
+  if (!user)
+    return res.status(404).json({ message: "Unable to retrive your data" })
 
-  return res.json({ user: find })
+  return res.json(user)
 }
 
-export async function updateUser(req: Request<{ id: string }>, res: Response) {
-  const data: NewUser = req.body
+export async function deleteMe(req: Request, res: Response) {
+  const deleted = await UserRepository.delete(req.auth?.userId!)
+  if (!deleted)
+    return res.status(404).json({ message: "Impossible to delete this user" })
+  return res.status(204).send()
+}
 
-  const updated = await UserService.updateUser(req.params.id, data)
+export async function updateMe(req: Request, res: Response) {
+  const data: UpdateProfileInput = req.body
+  const user = await UserRepository.update(req.auth?.userId!, data)
 
-  if (!updated)
+  if (!user)
     return res
       .status(404)
       .json({ message: "Unable to update the requested user" })
 
-  return res.json({ user: updated })
+  return res.json(user)
+}
+
+export async function getUserById(req: Request<{ id: string }>, res: Response) {
+  const user = await UserService.getUserById(req.params.id)
+
+  if (!user)
+    return res
+      .status(404)
+      .json({ message: "Unable to user the requested user" })
+
+  return res.json(user)
+}
+
+export async function updateUser(req: Request<{ id: string }>, res: Response) {
+  const data: UpdateProfileInput = req.body
+
+  const user = await UserService.updateUser(req.params.id, data)
+
+  if (!user)
+    return res
+      .status(404)
+      .json({ message: "Unable to update the requested user" })
+
+  return res.json(user)
 }

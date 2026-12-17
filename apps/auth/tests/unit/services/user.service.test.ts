@@ -1,20 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+
 import { createUserService } from "../../../src/services/user.service.ts"
 import type { UserRepository } from "../../../src/interfaces/user.repository.interface.ts"
 
 const repository: UserRepository = {
-  findById: vi.fn<UserRepository["findById"]>(),
-  findAll: vi.fn<UserRepository["findAll"]>(),
-  update: vi.fn<UserRepository["update"]>(),
-  delete: vi.fn<UserRepository["delete"]>(),
-  updateRole: vi.fn<UserRepository["updateRole"]>(),
+  findAll: vi.fn(),
+  findById: vi.fn(),
+  updateRole: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
 }
 
 const service = createUserService(repository)
 
-const user = {
-  id: "user-123",
-} as NonNullable<Awaited<ReturnType<UserRepository["findById"]>>>
+const userId = "user-test-123"
+
+const userWithProfile = {
+  user: {
+    id: userId,
+    name: "Test User",
+    email: "test@example.test",
+    emailVerified: false,
+    image: null,
+    imageKey: null,
+    role: "USER" as const,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  profile: null,
+}
 
 describe("UserService", () => {
   beforeEach(() => {
@@ -22,74 +36,99 @@ describe("UserService", () => {
   })
 
   describe("getAllUsers", () => {
-    it("should return all users", async () => {
-      const users = [user] as Awaited<ReturnType<UserRepository["findAll"]>>
-
-      vi.mocked(repository.findAll).mockResolvedValue(users)
+    it("returns all users", async () => {
+      vi.mocked(repository.findAll).mockResolvedValue([userWithProfile])
 
       const result = await service.getAllUsers()
 
-      expect(result).toEqual(users)
       expect(repository.findAll).toHaveBeenCalledOnce()
+      expect(result).toEqual([userWithProfile])
+    })
+
+    it("returns an empty array when no users exist", async () => {
+      vi.mocked(repository.findAll).mockResolvedValue([])
+
+      const result = await service.getAllUsers()
+
+      expect(result).toEqual([])
     })
   })
 
   describe("getUserById", () => {
-    it("should return a user by ID", async () => {
-      vi.mocked(repository.findById).mockResolvedValue(user)
+    it("returns user when found", async () => {
+      vi.mocked(repository.findById).mockResolvedValue(userWithProfile)
 
-      const result = await service.getUserById("user-123")
+      const result = await service.getUserById(userId)
 
-      expect(result).toEqual(user)
-      expect(repository.findById).toHaveBeenCalledWith("user-123")
+      expect(repository.findById).toHaveBeenCalledWith(userId)
+      expect(result).toEqual(userWithProfile)
     })
 
-    it("should return null when the user does not exist", async () => {
+    it("returns null when user does not exist", async () => {
       vi.mocked(repository.findById).mockResolvedValue(null)
 
-      const result = await service.getUserById("unknown")
+      const result = await service.getUserById(userId)
 
       expect(result).toBeNull()
-      expect(repository.findById).toHaveBeenCalledWith("unknown")
     })
   })
 
   describe("updateUserRole", () => {
-    it("should update the user's role", async () => {
-      vi.mocked(repository.updateRole).mockResolvedValue(user)
+    it("updates user role", async () => {
+      const updatedUser = {
+        ...userWithProfile,
+        user: {
+          ...userWithProfile.user,
+          role: "ADMIN" as const,
+        },
+      }
 
-      const result = await service.updateUserRole("user-123", "ADMIN")
+      vi.mocked(repository.updateRole).mockResolvedValue(updatedUser)
 
-      expect(result).toEqual(user)
-      expect(repository.updateRole).toHaveBeenCalledWith("user-123", "ADMIN")
+      const result = await service.updateUserRole(userId, "ADMIN")
+
+      expect(repository.updateRole).toHaveBeenCalledWith(userId, "ADMIN")
+
+      expect(result).toEqual(updatedUser)
     })
 
-    it("should return null when the user does not exist", async () => {
+    it("returns null when user does not exist", async () => {
       vi.mocked(repository.updateRole).mockResolvedValue(null)
 
-      const result = await service.updateUserRole("unknown", "ADMIN")
+      const result = await service.updateUserRole(userId, "ADMIN")
 
       expect(result).toBeNull()
     })
   })
 
   describe("updateUser", () => {
-    it("should update the user's data", async () => {
-      const data = { name: "Mario Rossi" }
+    it("updates user data", async () => {
+      const data = {
+        name: "Updated User",
+      }
 
-      vi.mocked(repository.update).mockResolvedValue(user)
+      const updatedUser = {
+        ...userWithProfile,
+        user: {
+          ...userWithProfile.user,
+          name: "Updated User",
+        },
+      }
 
-      const result = await service.updateUser("user-123", data)
+      vi.mocked(repository.update).mockResolvedValue(updatedUser)
 
-      expect(result).toEqual(user)
-      expect(repository.update).toHaveBeenCalledWith("user-123", data)
+      const result = await service.updateUser(userId, data)
+
+      expect(repository.update).toHaveBeenCalledWith(userId, data)
+
+      expect(result).toEqual(updatedUser)
     })
 
-    it("should return null when the user does not exist", async () => {
+    it("returns null when user does not exist", async () => {
       vi.mocked(repository.update).mockResolvedValue(null)
 
-      const result = await service.updateUser("unknown", {
-        name: "Mario Rossi",
+      const result = await service.updateUser(userId, {
+        name: "Updated User",
       })
 
       expect(result).toBeNull()
@@ -97,12 +136,22 @@ describe("UserService", () => {
   })
 
   describe("deleteUser", () => {
-    it("should delete the user", async () => {
-      vi.mocked(repository.delete).mockResolvedValue(undefined)
+    it("deletes user", async () => {
+      vi.mocked(repository.delete).mockResolvedValue(true)
 
-      await expect(service.deleteUser("user-123")).resolves.toBeUndefined()
+      await expect(service.deleteUser(userId)).resolves.toBe(true)
 
-      expect(repository.delete).toHaveBeenCalledWith("user-123")
+      expect(repository.delete).toHaveBeenCalledWith(userId)
+      expect(repository.delete).toHaveBeenCalledOnce()
+    })
+
+    it("fail to delete user", async () => {
+      vi.mocked(repository.delete).mockResolvedValue(false)
+
+      await expect(service.deleteUser(userId)).resolves.toBe(false)
+
+      expect(repository.delete).toHaveBeenCalledWith(userId)
+      expect(repository.delete).toHaveBeenCalledOnce()
     })
   })
 })

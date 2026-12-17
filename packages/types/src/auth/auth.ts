@@ -1,4 +1,4 @@
-import type { UserRoleType } from "@workspace/db-auth"
+import type { User, UserProfile, UserRoleType } from "@workspace/db-auth"
 
 export type {
   User,
@@ -19,4 +19,9 @@ export { UserRole } from "@workspace/db-auth"
 export interface AuthContext {
   userId?: string
   userRole?: UserRoleType
+}
+
+export interface UserWithProfile {
+  user: User
+  profile: UserProfile | null
 }

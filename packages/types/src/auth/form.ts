@@ -29,7 +29,9 @@ export const updateProfileSchema = z.object({
     .min(3, "user name must be at least 3 characters")
     .max(30, "user name must be under 30 characters")
     .optional(),
-  image: z.object({ url: z.url().optional(), key: z.string().optional() }),
+  image: z
+    .object({ url: z.url().optional(), key: z.string().optional() })
+    .optional(),
   email: z.email().optional(),
 })
 

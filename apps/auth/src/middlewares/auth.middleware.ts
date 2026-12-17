@@ -1,7 +1,7 @@
+import { UserRole, type UserRoleType } from "@workspace/types"
+import { fromNodeHeaders } from "better-auth/node"
 import type { NextFunction, Request, Response } from "express"
 import { auth } from "../lib/auth.js"
-import { fromNodeHeaders } from "better-auth/node"
-import { UserRole, type UserRoleType, type AuthContext } from "@workspace/types"
 
 export async function requireAuth(
   req: Request,
