@@ -1,82 +1,107 @@
 # Veyra
 
-**Veyra** is a meeting platform designed to provide a reliable and flexible environment for online communication.
+Veyra is a real-time communication platform designed for online meetings and collaboration.
 
-The project follows a microservices architecture and is organized as a TypeScript monorepo.
+The project is organized as a TypeScript monorepo and follows a service-oriented architecture. Its long-term goal is to provide user management, meeting management, real-time audio and video communication, and supporting infrastructure.
+
+> **Project status:** Veyra is under active development. Authentication, user management, shared packages, and the initial web application are present in the repository. Meeting management and the complete real-time communication workflow are not implemented yet.
 
 ## Project goals
 
 Veyra aims to provide:
 
-- User authentication and account management.
+- User registration and authentication.
+- User profile and account management.
 - Meeting creation and management.
 - Real-time audio and video communication.
-- A scalable backend architecture.
+- A modular backend architecture.
 - Self-hosted media infrastructure.
-
-Some of these capabilities are still under development.
+- A web application, with mobile support considered for a later stage.
 
 ## Technology stack
 
-| Technology  | Purpose                     |
-| ----------- | --------------------------- |
-| Node.js     | Runtime                     |
-| TypeScript  | Programming language        |
-| pnpm        | Package manager             |
-| Turborepo   | Monorepo task orchestration |
-| Express     | Backend framework           |
-| Better Auth | Authentication              |
-| PostgreSQL  | Relational database         |
-| Drizzle ORM | Database access             |
-| Redis       | In-memory data store        |
-| Vitest      | Testing                     |
+| Technology     | Purpose                                     |
+| -------------- | ------------------------------------------- |
+| Node.js        | JavaScript runtime                          |
+| TypeScript     | Application language                        |
+| pnpm           | Package manager and workspace management    |
+| Turborepo      | Monorepo task orchestration                 |
+| Express        | Backend HTTP framework                      |
+| Better Auth    | Authentication and session management       |
+| PostgreSQL     | Relational database                         |
+| Drizzle ORM    | Database access and migrations              |
+| Redis          | In-memory data store and LiveKit dependency |
+| Next.js        | Web application framework                   |
+| React          | User interface                              |
+| Tailwind CSS   | Styling                                     |
+| Vitest         | Automated testing                           |
+| Pino           | Structured application logging              |
+| Docker Compose | Local infrastructure                        |
+| LiveKit        | Real-time audio/video infrastructure        |
+| RustFS         | S3-compatible object storage                |
 
 ## Repository structure
 
 ```text
 veyra/
 ├── apps/
-│   ├── auth/                                # Authentication service
-│   └── web/                                 # Web application
+│   ├── auth/                 # Authentication and user management
+│   ├── web/                  # Next.js web application
+│   ├── admin/                # Reserved for the administration application
+│   ├── chat/                 # Reserved for chat functionality
+│   ├── gateway/              # Reserved for API gateway functionality
+│   ├── meeting/              # Reserved for meeting management
+│   ├── notification/         # Reserved for notifications
+│   └── recording/            # Reserved for recording functionality
 ├── packages/
-│   ├── db/
-│   │   └── auth/                            # Authentication database package
-│   ├── logger/                              # Shared logging utilities
-│   ├── tests/                               # Shared testing utilities
-│   ├── types/                               # Shared TypeScript types
-│   ├── typescript-config/                   # Shared TypeScript configurations
-│   ├── eslint-config/                       # Shared eslint configurations
-│   └── ui/                                  # Shared UI components
-├── docs/                                    # Project documentation
+│   ├── db/auth/              # Authentication database package
+│   ├── eslint-config/        # Shared ESLint configurations
+│   ├── logger/               # Shared logging utilities
+│   ├── tests/                # Shared testing utilities
+│   ├── types/                # Shared TypeScript types and schemas
+│   ├── typescript-config/    # Shared TypeScript configurations
+│   ├── ui/                   # Shared React UI components
+│   ├── contracts/            # Reserved for shared contracts
+│   ├── kafka/                # Reserved for Kafka integration
+│   └── storage/              # Reserved for storage integration
+├── docs/                     # Project documentation
+├── infrastructure/
+│   ├── docker/
+│   ├── kafka/
+│   ├── livekit/
+│   ├── postgres/
+│   └── redis/
 ├── compose.yml
 ├── package.json
 ├── pnpm-workspace.yaml
-├── req.sh                                   # curl with jq
 └── turbo.json
 ```
 
-The repository structure may evolve as new services and packages are introduced.
+Some directories are currently placeholders for future development. Their presence does not mean that the corresponding service or integration is operational.
 
-## Getting started
+## Requirements
 
-### Requirements
-
-- Node.js 26+
-- pnpm
+- Node.js `>=20.9.0`
+- pnpm `11.25.0` as declared in the root package manifest
 - Docker Engine
 - Docker Compose
 
-### Installation
+## Getting started
 
-Clone the repository and install dependencies:
+Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Asciugano/veyra.git
 cd veyra
+```
+
+Install dependencies:
+
+```bash
 pnpm install
 ```
 
-### Infrastructure
+Configure the environment variables required by the local infrastructure and applications. See [Environment configuration](docs/development/environment.md).
 
 Start the local infrastructure:
 
@@ -84,66 +109,71 @@ Start the local infrastructure:
 docker compose up --build -d
 ```
 
-The local environment currently uses PostgreSQL and Redis.
-
-### Environment variables
-
-Each application and package may require its own environment variables.
-
-Refer to the corresponding `.env.example` files and the documentation before starting the services.
-
-Do not commit `.env` files or secrets to the repository.
-
-## Development
-
-Veyra uses Turborepo to orchestrate tasks across the monorepo.
-
-Common commands include:
+Start the authentication service:
 
 ```bash
-pnpm turbo typecheck
-pnpm turbo lint
-pnpm turbo test
-pnpm turbo test:unit
-pnpm turbo test:integration
-pnpm turbo test:watch
-pnpm turbo test:coverage
-pnpm turbo db:migrate
-pnpm turbo db:generate
-pnpm turbo db:push
-pnpm turbo db:studio
+pnpm --filter auth dev
 ```
 
-Individual applications and packages may expose additional scripts.
+Start the web application in another terminal:
 
-## Testing
+```bash
+pnpm --filter web dev
+```
 
-The project uses Vitest for automated testing.
+The authentication service uses port `8001` by default. The web application uses the default Next.js development port unless configured otherwise.
 
-The testing strategy includes:
+## Development commands
 
-- Unit tests for isolated components.
-- Integration tests for interactions with external dependencies, including PostgreSQL.
-- Coverage reports to monitor test quality.
+Run monorepo tasks from the repository root:
+
+```bash
+pnpm lint
+pnpm format
+pnpm typecheck
+pnpm build
+pnpm dev
+```
+
+Run authentication service tests:
+
+```bash
+pnpm --filter auth test
+pnpm --filter auth test:unit
+pnpm --filter auth test:integration
+pnpm --filter auth test:coverage
+```
+
+See [Development commands](docs/development/commands.md) and [Testing strategy](docs/testing/strategy.md).
 
 ## Architecture
 
-Veyra follows a microservices architecture.
+Veyra is intended to use independently organized services and shared workspace packages.
 
-Each service is responsible for a specific domain and should expose a well-defined interface.
+The currently implemented backend application is the authentication service. It uses Express, Better Auth, Drizzle ORM, and PostgreSQL.
 
-For more information, see the [architecture documentation](docs/architecture/overview.md).
+The web application is a Next.js starter application that consumes shared UI components.
+
+See the [Architecture overview](docs/architecture/overview.md) for more information.
 
 ## Documentation
 
-Project documentation is available in the [`docs/`](docs/README.md) directory.
+Technical documentation is available in the [`docs/`](docs/README.md) directory.
+
+Start with:
+
+- [Architecture](docs/architecture/overview.md)
+- [Development setup](docs/development/setup.md)
+- [Environment configuration](docs/development/environment.md)
+- [Authentication](docs/backend/authentication.md)
+- [Database](docs/backend/database.md)
+- [Infrastructure](docs/infrastructure/docker.md)
+- [Testing](docs/testing/strategy.md)
 
 ## Project status
 
-Veyra is under active development.
-
-The authentication service and the initial development infrastructure are being implemented. Meeting management and real-time media capabilities are planned for subsequent development stages.
+Veyra is an evolving project. Documentation describes the implementation available in the repository and identifies planned components separately.
 
 ## License
 
-License information will be added when the project license is defined.
+Veyra is distributed under the MIT License. See [LICENSE](LICENSE).

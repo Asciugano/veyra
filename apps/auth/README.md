@@ -1,8 +1,8 @@
 # Authentication Service
 
-The Authentication Service is responsible for user authentication, session management, and user account operations within Veyra.
+The authentication service is an Express application responsible for authentication, session management, and user account operations within Veyra.
 
-It is implemented as an independent Express application and uses Better Auth for authentication workflows.
+**Path:** `apps/auth`
 
 ## Technology stack
 
@@ -17,137 +17,171 @@ It is implemented as an independent Express application and uses Better Auth for
 
 ## Responsibilities
 
-The service currently handles:
+The current implementation provides:
 
-- User registration.
-- Email and password authentication.
-- Session management.
-- User retrieval.
+- Email and password registration.
+- Email and password sign-in.
+- Session retrieval and sign-out.
+- User profile retrieval.
 - User profile updates.
 - User role management.
 - User deletion.
-- Authentication and authorization middleware.
+- Authentication middleware.
+- Role-based authorization middleware.
 
-## Architecture
-
-The service follows a layered structure:
+## Project structure
 
 ```text
 apps/auth/
 ├── src/
 │   ├── config/
 │   ├── controllers/
+│   ├── interfaces/
 │   ├── lib/
 │   ├── middlewares/
 │   ├── repositories/
 │   ├── routes/
 │   ├── services/
-│   └── app.ts
+│   ├── app.ts
+│   ├── index.ts
+│   └── server.ts
 └── tests/
+    ├── integration/
+    ├── setup/
     ├── unit/
-    └── integration/
+    ├── setup.ts
+    └── vitest.config.ts
 ```
 
-### Application layers
+## Application architecture
+
+User-management operations follow a layered structure:
 
 | Layer        | Responsibility                               |
 | ------------ | -------------------------------------------- |
-| Routes       | Define HTTP endpoints and middleware         |
-| Controllers  | Handle HTTP requests and responses           |
-| Services     | Implement application-level operations       |
-| Repositories | Handle database access                       |
-| Middlewares  | Handle authentication and request processing |
-| Lib          | Shared service-specific utilities            |
+| Routes       | Define HTTP endpoints and middleware.        |
+| Middleware   | Authenticate requests and check permissions. |
+| Controllers  | Handle HTTP requests and responses.          |
+| Services     | Coordinate application operations.           |
+| Repositories | Perform database operations.                 |
+| Interfaces   | Define service and repository contracts.     |
 
-The repository layer isolates database operations from the application logic.
+Better Auth handles its own authentication endpoints.
 
-## Authentication
+## Authentication endpoints
 
-Better Auth handles authentication and session management.
-
-The service exposes Better Auth endpoints under:
+Better Auth endpoints are mounted under:
 
 ```text
 /api/auth/*
 ```
 
-The authentication middleware validates the current session and attaches the authenticated user's information to the Express request.
+The service delegates these requests to Better Auth through `toNodeHandler(auth)`.
 
-The authorization middleware is responsible for checking access permissions based on user roles.
+Common operations include:
 
-### User roles
+- `POST /api/auth/sign-up/email`
+- `POST /api/auth/sign-in/email`
+- `GET /api/auth/get-session`
+- `POST /api/auth/sign-out`
 
-Currently supported roles:
+## User endpoints
 
-| Role  | Description                 |
-| ----- | --------------------------- |
-| USER  | Standard authenticated user |
-| ADMIN | Administrative user         |
+The user router is mounted at `/users`.
 
-## User API
+| Method | Endpoint          | Access        |
+| ------ | ----------------- | ------------- |
+| GET    | `/users`          | Admin         |
+| GET    | `/users/me`       | Authenticated |
+| GET    | `/users/:id`      | Public        |
+| PATCH  | `/users/me`       | Authenticated |
+| PATCH  | `/users/:id`      | Admin         |
+| PUT    | `/users/:id/role` | Admin         |
+| DELETE | `/users/me`       | Authenticated |
+| DELETE | `/users/:id`      | Admin         |
 
-The user routes expose operations for retrieving and managing user accounts.
+See [User Management](../../docs/backend/users.md) for details.
 
-The implemented operations include:
+## Middleware
 
-| Method | Endpoint          | Description                             |
-| ------ | ----------------- | --------------------------------------- |
-| GET    | `/users`          | Retrieve all users (admin)              |
-| GET    | `/users/me`       | Retrieve the authenticated user         |
-| GET    | `/users/:id`      | Retrieve a user by ID                   |
-| PATCH  | `/users/me`       | Update the authenticated user's profile |
-| PATCH  | `/users/:id`      | Update a user's information (admin)     |
-| PUT    | `/users/:id/role` | Update a user's role (admin)            |
-| DELETE | `/users/me`       | Delete the authenticated user           |
-| DELETE | `/users/:id`      | Delete a user (admin)                   |
+The service provides:
 
-The API uses HTTP status codes to communicate the outcome of requests.
+- `requireAuth`: validates the current Better Auth session.
+- `requireRole`: checks whether the authenticated user has an allowed role.
+- `ErrorHandler`: handles errors forwarded through the Express middleware chain.
 
 ## Database
 
-The service uses PostgreSQL through the shared `@workspace/db-auth` package.
+The service uses PostgreSQL through:
 
-Drizzle ORM is used for database queries and schema management.
-
-Better Auth manages authentication-related entities, including:
-
-- Users
-- Accounts
-- Sessions
-- Verification records
-
-User profile data is stored separately from authentication data.
-
-## Testing
-
-Vitest is used for automated testing.
-
-The test suite includes:
-
-- Unit tests for controllers, services, repositories, and middleware.
-- Integration tests for HTTP endpoints and database operations.
-
-Run the service tests from the monorepo root:
-
-```bash
-pnpm --filter auth test
-pnpm --filter auth test:coverage
+```text
+@workspace/db-auth
 ```
 
-The exact available scripts are defined in the service's `package.json`.
+Drizzle ORM provides database access and schema management.
 
-## Health check
+The database contains authentication tables and a separate user profile table.
 
-The service exposes a health endpoint:
+See [Database](../../docs/backend/database.md).
+
+## Environment variables
+
+The application uses:
+
+- `PORT`
+- `DATABASE_URL`
+- `GATEWAY_URL`
+- `NODE_ENV`
+- `LOG_LEVEL`
+
+See [Environment Configuration](../../docs/development/environment.md).
+
+## Development
+
+Start the service:
+
+```bash
+pnpm --filter auth dev
+```
+
+The default port is `8001`.
+
+Health check:
 
 ```http
 GET /api/health
 ```
 
-It can be used to verify that the application is responding.
+## Testing
 
-## Development status
+Run all tests:
 
-The authentication service is under active development.
+```bash
+pnpm --filter auth test
+```
 
-Its responsibilities and API may evolve as additional Veyra services are introduced.
+Run unit tests:
+
+```bash
+pnpm --filter auth test:unit
+```
+
+Run integration tests:
+
+```bash
+pnpm --filter auth test:integration
+```
+
+Generate coverage:
+
+```bash
+pnpm --filter auth test:coverage
+```
+
+Integration tests use a temporary PostgreSQL database. See [Testing Strategy](../../docs/testing/strategy.md).
+
+## Current limitations
+
+The service is under active development.
+
+Social login providers are not enabled. The complete meeting, participant, and communication workflows are not part of this application yet.

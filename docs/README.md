@@ -1,47 +1,82 @@
 # Veyra Documentation
 
-Welcome to the Veyra documentation.
+Welcome to the technical documentation for Veyra.
 
-This directory contains technical documentation about the architecture, development workflow, services, and architectural decisions of the project.
+This documentation describes the repository structure, architecture, development workflow, backend implementation, infrastructure, and testing practices.
 
-## Contents
+## Documentation index
 
 ### Architecture
 
-Documentation about the overall system design.
+Technical information about the system design and its components.
 
 - [Architecture overview](architecture/overview.md)
-- [Services](architecture/services.md)
-- [Communication](architecture/communication.md)
-
-### Architecture Decision Records
-
-Important architectural decisions and their rationale.
-
-- [ADR directory](architecture/decisions/)
+- [Services and packages](architecture/services.md)
+- [Service communication](architecture/communication.md)
 
 ### Development
 
-Guides for setting up and contributing to the project.
+Instructions for setting up and working on the project.
 
-- Setup guide
-- Environment configuration
-- Testing guide
+- [Development setup](development/setup.md)
+- [Environment configuration](development/environment.md)
+- [Available commands](development/commands.md)
 
-### Services
+### Backend
 
-Technical documentation for individual services.
+Documentation for backend applications and shared backend packages.
 
-- Authentication service
+- [Authentication](backend/authentication.md)
+- [User management](backend/users.md)
+- [Database](backend/database.md)
+
+### Frontend
+
+Documentation for the web application and shared UI package.
+
+- [Web application](frontend/overview.md)
+
+### Infrastructure
+
+Documentation for the local development infrastructure.
+
+- [Docker Compose](infrastructure/docker.md)
+- [LiveKit](infrastructure/livekit.md)
+
+### Testing
+
+Testing conventions and available test workflows.
+
+- [Testing strategy](testing/strategy.md)
+
+### Operations
+
+Operational information.
+
+- [Logging](operations/logging.md)
+
+## Project status
+
+Veyra is under active development.
+
+The documentation distinguishes between:
+
+- **Implemented:** functionality available in the current repository.
+- **Partially implemented:** functionality for which only some components are present.
+- **Planned:** functionality intended for future development but not yet implemented.
+
+A directory, package, dependency, or infrastructure container does not automatically imply that a complete application feature is available.
 
 ## Documentation principles
 
-The documentation follows these principles:
-
 1. Describe the current implementation accurately.
-2. Clearly distinguish implemented features from planned features.
-3. Document architectural decisions and their rationale.
-4. Keep documentation consistent with the source code.
-5. Prefer concise explanations and practical examples.
+2. Do not document planned functionality as implemented.
+3. Keep examples consistent with the source code.
+4. Prefer explicit commands and configuration examples.
+5. Update the documentation when application behavior or architecture changes.
 
-Documentation should be updated whenever a significant architectural or behavioral change is introduced.
+## Contributing to documentation
+
+When changing the implementation, update the related documentation in the same change.
+
+Use relative Markdown links so that documentation remains navigable directly from the repository.
