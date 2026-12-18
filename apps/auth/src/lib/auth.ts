@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth"
 import { db } from "@workspace/db-auth"
 import { userProfile } from "../../../../packages/db/auth/src/schema/user-profile.schema.ts"
 import { randomUUIDv7 } from "node:crypto"
+import { getInitials } from "@workspace/types"
 
 export const auth = betterAuth({
   user: {
@@ -36,7 +37,7 @@ export const auth = betterAuth({
             .insert(userProfile)
             .values({
               userId: createdUser.id,
-              displayName: createdUser.name,
+              displayName: getInitials(createdUser.name),
             })
             .onConflictDoNothing()
         },

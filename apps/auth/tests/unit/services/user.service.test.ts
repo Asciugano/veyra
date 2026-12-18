@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { createUserService } from "../../../src/services/user.service.ts"
+import type { UserProfile, User } from "@workspace/types"
 import type { UserRepository } from "../../../src/interfaces/user.repository.interface.ts"
+import { createUserService } from "../../../src/services/user.service.ts"
 
 const repository: UserRepository = {
   findAll: vi.fn(),
+  findFullById: vi.fn(),
   findById: vi.fn(),
   updateRole: vi.fn(),
   update: vi.fn(),
@@ -29,6 +31,28 @@ const userWithProfile = {
   },
   profile: null,
 }
+
+const mockUser = {
+  id: userId,
+  name: "Test User",
+  email: "test@example.test",
+  emailVerified: false,
+  image: null,
+  imageKey: null,
+  role: "USER" as const,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+} as User
+
+const mockProfile = {
+  id: "test-profile",
+  userId: userId,
+  displayName: "Test",
+  bio: "Lorem ipsum",
+  timezone: "UTC",
+  createdAt: new Date(),
+  updatedAt: new Date(),
+} as UserProfile
 
 describe("UserService", () => {
   beforeEach(() => {
@@ -68,6 +92,35 @@ describe("UserService", () => {
       vi.mocked(repository.findById).mockResolvedValue(null)
 
       const result = await service.getUserById(userId)
+
+      expect(result).toBeNull()
+    })
+  })
+
+  describe("getFullUserById", () => {
+    it("returns full user when found", async () => {
+      const fullUser = {
+        user: mockUser,
+        profile: mockProfile,
+      }
+
+      vi.mocked(repository.findFullById).mockResolvedValue(fullUser)
+
+      const result = await service.getFullUserById(userId)
+
+      expect(repository.findFullById).toHaveBeenCalledOnce()
+      expect(repository.findFullById).toHaveBeenCalledWith(userId)
+
+      expect(result).toEqual(fullUser)
+    })
+
+    it("returns null when user does not exist", async () => {
+      vi.mocked(repository.findFullById).mockResolvedValue(null)
+
+      const result = await service.getFullUserById(userId)
+
+      expect(repository.findFullById).toHaveBeenCalledOnce()
+      expect(repository.findFullById).toHaveBeenCalledWith(userId)
 
       expect(result).toBeNull()
     })

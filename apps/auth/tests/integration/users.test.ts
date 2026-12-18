@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { db, user } from "@workspace/db-auth"
 import { createTestId } from "@workspace/tests/helpers"
-import { UserRole } from "@workspace/types"
+import { getInitials, UserRole } from "@workspace/types"
 import { app } from "../../src/app.ts"
 
 import { setupIntegrationDatabase } from "./helpers/database.ts"
@@ -55,9 +55,9 @@ async function createAdmin() {
 }
 
 describe("Users endpoints", () => {
-  describe("GET /users", () => {
+  describe("GET /api/users", () => {
     it("should reject unauthenticated requests", async () => {
-      const response = await request(app).get("/users")
+      const response = await request(app).get("/api/users")
 
       expect(response.status).toBe(401)
     })
@@ -65,7 +65,7 @@ describe("Users endpoints", () => {
     it("should reject requests from regular users", async () => {
       const { agent } = await createUser()
 
-      const response = await agent.get("/users")
+      const response = await agent.get("/api/users")
 
       expect(response.status).toBe(403)
     })
@@ -74,7 +74,7 @@ describe("Users endpoints", () => {
       const admin = await createAdmin()
       const target = await createUser()
 
-      const response = await admin.agent.get("/users")
+      const response = await admin.agent.get("/api/users")
 
       expect(response.status).toBe(200)
       expect(response.body).toBeInstanceOf(Array)
@@ -93,9 +93,9 @@ describe("Users endpoints", () => {
     })
   })
 
-  describe("GET /users/me", () => {
+  describe("GET /api/users/me", () => {
     it("should reject unauthenticated requests", async () => {
-      const response = await request(app).get("/users/me")
+      const response = await request(app).get("/api/users/me")
 
       expect(response.status).toBe(401)
     })
@@ -103,7 +103,7 @@ describe("Users endpoints", () => {
     it("should return the authenticated user's data", async () => {
       const { agent, user: createdUser } = await createUser()
 
-      const response = await agent.get("/users/me")
+      const response = await agent.get("/api/users/me")
 
       expect(response.status).toBe(200)
 
@@ -112,18 +112,18 @@ describe("Users endpoints", () => {
 
       expect(response.body.profile).toMatchObject({
         userId: createdUser.id,
-        displayName: createdUser.name,
+        displayName: getInitials(createdUser.name),
         bio: null,
         timezone: "UTC",
       })
     })
   })
 
-  describe("GET /users/:id", () => {
+  describe("GET /api/users/:id", () => {
     it("should return a user without authentication", async () => {
       const { user: createdUser } = await createUser()
 
-      const response = await request(app).get(`/users/${createdUser.id}`)
+      const response = await request(app).get(`/api/users/${createdUser.id}`)
 
       expect(response.status).toBe(200)
       expect(response.body.user.id).toBe(createdUser.id)
@@ -132,17 +132,17 @@ describe("Users endpoints", () => {
 
     it("should return 404 when the user does not exist", async () => {
       const response = await request(app).get(
-        `/users/missing-${createTestId()}`
+        `/api/users/missing-${createTestId()}`
       )
 
       expect(response.status).toBe(404)
     })
   })
 
-  describe("PATCH /users/me", () => {
+  describe("PATCH /api/users/me", () => {
     it("should reject unauthenticated requests", async () => {
       const response = await request(app)
-        .patch("/users/me")
+        .patch("/api/users/me")
         .send({ name: "Updated Name" })
 
       expect(response.status).toBe(401)
@@ -152,7 +152,7 @@ describe("Users endpoints", () => {
       const { agent, user: createdUser } = await createUser()
 
       const response = await agent
-        .patch("/users/me")
+        .patch("/api/users/me")
         .send({ name: "Updated Name" })
 
       expect(response.status).toBe(200)
@@ -166,20 +166,20 @@ describe("Users endpoints", () => {
       await db.delete(user).where(eq(user.id, createdUser.id))
 
       const response = await agent
-        .patch("/users/me")
+        .patch("/api/users/me")
         .send({ name: "Updated Name" })
 
       expect(response.status).toBe(401)
     })
   })
 
-  describe("PATCH /users/:id", () => {
+  describe("PATCH /api/users/:id", () => {
     it("should reject requests from regular users", async () => {
       const account = await createUser()
       const target = await createUser()
 
       const response = await account.agent
-        .patch(`/users/${target.user.id}`)
+        .patch(`/api/users/${target.user.id}`)
         .send({ name: "Updated Name" })
 
       expect(response.status).toBe(403)
@@ -190,7 +190,7 @@ describe("Users endpoints", () => {
       const target = await createUser()
 
       const response = await admin.agent
-        .patch(`/users/${target.user.id}`)
+        .patch(`/api/users/${target.user.id}`)
         .send({ name: "Updated By Admin" })
 
       expect(response.status).toBe(200)
@@ -202,20 +202,20 @@ describe("Users endpoints", () => {
       const admin = await createAdmin()
 
       const response = await admin.agent
-        .patch(`/users/missing-${createTestId()}`)
+        .patch(`/api/users/missing-${createTestId()}`)
         .send({ name: "Updated Name" })
 
       expect(response.status).toBe(404)
     })
   })
 
-  describe("PUT /users/:id/role", () => {
+  describe("PUT /api/users/:id/role", () => {
     it("should reject requests from regular users", async () => {
       const account = await createUser()
       const target = await createUser()
 
       const response = await account.agent
-        .put(`/users/${target.user.id}/role`)
+        .put(`/api/users/${target.user.id}/role`)
         .send({ role: UserRole.ADMIN })
 
       expect(response.status).toBe(403)
@@ -226,7 +226,7 @@ describe("Users endpoints", () => {
       const target = await createUser()
 
       const response = await admin.agent
-        .put(`/users/${target.user.id}/role`)
+        .put(`/api/users/${target.user.id}/role`)
         .send({ role: UserRole.ADMIN })
 
       expect(response.status).toBe(200)
@@ -238,17 +238,17 @@ describe("Users endpoints", () => {
       const admin = await createAdmin()
 
       const response = await admin.agent
-        .put(`/users/missing-${createTestId()}/role`)
+        .put(`/api/users/missing-${createTestId()}/role`)
         .send({ role: UserRole.ADMIN })
 
       expect(response.status).toBe(404)
     })
   })
 
-  describe("DELETE /users/:id", () => {
+  describe("DELETE /api/users/:id", () => {
     it("should reject unauthenticated requests", async () => {
       const response = await request(app).delete(
-        `/users/missing-${createTestId()}`
+        `/api/users/missing-${createTestId()}`
       )
 
       expect(response.status).toBe(401)
@@ -258,7 +258,9 @@ describe("Users endpoints", () => {
       const account = await createUser()
       const target = await createUser()
 
-      const response = await account.agent.delete(`/users/${target.user.id}`)
+      const response = await account.agent.delete(
+        `/api/users/${target.user.id}`
+      )
 
       expect(response.status).toBe(403)
     })
@@ -267,12 +269,12 @@ describe("Users endpoints", () => {
       const admin = await createAdmin()
       const target = await createUser()
 
-      const response = await admin.agent.delete(`/users/${target.user.id}`)
+      const response = await admin.agent.delete(`/api/users/${target.user.id}`)
 
       expect(response.status).toBe(204)
       expect(response.text).toBe("")
 
-      const deletedUser = await request(app).get(`/users/${target.user.id}`)
+      const deletedUser = await request(app).get(`/api/users/${target.user.id}`)
 
       expect(deletedUser.status).toBe(404)
     })
@@ -281,16 +283,16 @@ describe("Users endpoints", () => {
       const admin = await createAdmin()
 
       const response = await admin.agent.delete(
-        `/users/missing-${createTestId()}`
+        `/api/users/missing-${createTestId()}`
       )
 
       expect(response.status).toBe(404)
     })
   })
 
-  describe("DELETE /users/me", () => {
+  describe("DELETE /api/users/me", () => {
     it("should reject unauthenticated requests", async () => {
-      const response = await request(app).delete("/users/me")
+      const response = await request(app).delete("/api/users/me")
 
       expect(response.status).toBe(401)
     })
@@ -298,12 +300,12 @@ describe("Users endpoints", () => {
     it("should delete the authenticated user's account", async () => {
       const { agent, user: createdUser } = await createUser()
 
-      const response = await agent.delete("/users/me")
+      const response = await agent.delete("/api/users/me")
 
       expect(response.status).toBe(204)
       expect(response.text).toBe("")
 
-      const deletedUser = await request(app).get(`/users/${createdUser.id}`)
+      const deletedUser = await request(app).get(`/api/users/${createdUser.id}`)
 
       expect(deletedUser.status).toBe(404)
     })
@@ -313,7 +315,7 @@ describe("Users endpoints", () => {
 
       await db.delete(user).where(eq(user.id, createdUser.id))
 
-      const response = await agent.delete("/users/me")
+      const response = await agent.delete("/api/users/me")
 
       expect(response.status).toBe(401)
     })

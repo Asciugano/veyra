@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { Request } from "express"
 import { UserRepository } from "../../src/repositories/user.repository.ts"
 import { UserService } from "../../src/services/user.service.ts"
 
+import type { User, UserProfile } from "@workspace/types"
 import {
-  getMe,
   deleteMe,
+  getMe,
+  getUserById,
   updateMe,
   updateUser,
 } from "../../src/controllers/users.controller.ts"
@@ -20,9 +23,38 @@ vi.mock("../../src/repositories/user.repository.ts", () => ({
 vi.mock("../../src/services/user.service.ts", () => ({
   UserService: {
     getUserById: vi.fn(),
+    getFullUserById: vi.fn(),
     updateUser: vi.fn(),
   },
 }))
+
+const userId = "user-test-123"
+const mockUser = {
+  id: userId,
+  name: "Test User",
+  email: "test@example.test",
+  emailVerified: false,
+  image: null,
+  imageKey: null,
+  role: "USER" as const,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+} as User
+
+const mockProfile = {
+  id: "test-profile",
+  userId: userId,
+  displayName: "Test",
+  bio: "Lorem ipsum",
+  timezone: "UTC",
+  createdAt: new Date(),
+  updatedAt: new Date(),
+} as UserProfile
+
+const mockUserWithProfile = {
+  user: mockUser,
+  profile: mockProfile,
+}
 
 function createResponse() {
   const res = {
@@ -78,6 +110,82 @@ describe("Users controller", () => {
       expect(res.status).toHaveBeenCalledWith(404)
       expect(res.json).toHaveBeenCalledWith({
         message: "Unable to retrive your data",
+      })
+    })
+  })
+
+  describe("getUserById", () => {
+    const userId = "user-123"
+
+    it("returns full user when requester is ADMIN", async () => {
+      const fullUser = {
+        user: mockUser,
+        profile: mockProfile,
+      }
+
+      vi.mocked(UserService.getFullUserById).mockResolvedValue(fullUser)
+
+      const req = {
+        params: { id: userId },
+        auth: {
+          userRole: "ADMIN",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await getUserById(req, res as never)
+
+      expect(UserService.getFullUserById).toHaveBeenCalledWith(userId)
+      expect(UserService.getFullUserById).toHaveBeenCalledOnce()
+
+      expect(UserService.getUserById).not.toHaveBeenCalled()
+
+      expect(res.json).toHaveBeenCalledWith(fullUser)
+    })
+
+    it("returns standard user when requester is USER", async () => {
+      vi.mocked(UserService.getUserById).mockResolvedValue(mockUserWithProfile)
+
+      const req = {
+        params: { id: userId },
+        auth: {
+          userRole: "USER",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await getUserById(req, res as never)
+
+      expect(UserService.getUserById).toHaveBeenCalledWith(userId)
+      expect(UserService.getUserById).toHaveBeenCalledOnce()
+
+      expect(UserService.getFullUserById).not.toHaveBeenCalled()
+
+      expect(res.json).toHaveBeenCalledWith(mockUserWithProfile)
+    })
+
+    it("returns 404 when user does not exist", async () => {
+      vi.mocked(UserService.getFullUserById).mockResolvedValue(null)
+
+      const req = {
+        params: { id: userId },
+        auth: {
+          userRole: "ADMIN",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await getUserById(req, res as never)
+
+      expect(UserService.getFullUserById).toHaveBeenCalledWith(userId)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Unable to find the requested user",
       })
     })
   })

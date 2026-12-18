@@ -8,6 +8,10 @@ export function createUserService(repository: Repository): Service {
       return await repository.findAll()
     },
 
+    async getFullUserById(userId) {
+      return await repository.findFullById(userId)
+    },
+
     async getUserById(userId) {
       return await repository.findById(userId)
     },

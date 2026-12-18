@@ -5,6 +5,7 @@ import { app } from "../../src/app.ts"
 import { setupIntegrationDatabase } from "./helpers/database.ts"
 import { eq } from "drizzle-orm"
 import { db, user, userProfile } from "@workspace/db-auth"
+import { getInitials } from "@workspace/types"
 
 setupIntegrationDatabase()
 
@@ -31,7 +32,7 @@ describe("User profile", () => {
 
     expect(profile).toMatchObject({
       userId: createdUser.id,
-      displayName: "Test User",
+      displayName: getInitials(createdUser.name),
       timezone: "UTC",
     })
 

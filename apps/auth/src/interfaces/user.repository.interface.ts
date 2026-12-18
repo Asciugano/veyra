@@ -1,19 +1,24 @@
 import type {
   UpdateProfileInput,
-  UserWithProfile,
+  UserWithProfileResponse,
   UserRoleType,
+  User,
+  UserProfile,
 } from "@workspace/types"
 
 export interface UserRepository {
-  findAll(): Promise<UserWithProfile[]>
-  findById(userId: string): Promise<UserWithProfile | null>
+  findAll(): Promise<UserWithProfileResponse[]>
+  findById(userId: string): Promise<UserWithProfileResponse | null>
+  findFullById(
+    userId: string
+  ): Promise<{ user: User; profile: UserProfile | null } | null>
   updateRole(
     userId: string,
     role: UserRoleType
-  ): Promise<UserWithProfile | null>
+  ): Promise<UserWithProfileResponse | null>
   update(
     userId: string,
     data: UpdateProfileInput
-  ): Promise<UserWithProfile | null>
+  ): Promise<UserWithProfileResponse | null>
   delete(userId: string): Promise<boolean>
 }
