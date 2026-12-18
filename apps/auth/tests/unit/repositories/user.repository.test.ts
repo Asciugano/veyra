@@ -7,8 +7,44 @@ const { mockDb } = vi.hoisted(() => ({
     select: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    transaction: vi.fn(),
   },
 }))
+
+function mockTransaction({
+  updatedUser = userRecord,
+  updateResult = true,
+  finalResult = userWithProfile,
+}: {
+  updatedUser?: Record<string, unknown>
+  updateResult?: boolean
+  finalResult?: unknown
+} = {}) {
+  const updateQuery = createQuery(updateResult ? [updatedUser] : [])
+
+  const finalQuery = createQuery(finalResult == null ? [] : [finalResult])
+
+  const insertQuery = {
+    values: vi.fn(),
+    onConflictDoUpdate: vi.fn(),
+  }
+
+  insertQuery.values.mockReturnValue(insertQuery)
+  insertQuery.onConflictDoUpdate.mockReturnValue(insertQuery)
+
+  const tx = {
+    update: vi.fn().mockReturnValue(updateQuery),
+    insert: vi.fn().mockReturnValue(insertQuery),
+    select: vi.fn().mockReturnValue(finalQuery),
+  }
+
+  mockDb.transaction.mockImplementation(
+    async (callback: (transaction: typeof tx) => Promise<unknown>) =>
+      callback(tx)
+  )
+
+  return { tx, updateQuery, finalQuery, insertQuery }
+}
 
 vi.mock("@workspace/db-auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@workspace/db-auth")>()
@@ -144,133 +180,6 @@ describe("UserRepository", () => {
     })
   })
 
-  describe("update", () => {
-    it("updates user data", async () => {
-      const updatedUser = {
-        ...userRecord,
-        name: "Updated User",
-        email: "updated@example.test",
-      }
-
-      const query = createQuery([updatedUser])
-      mockDb.update.mockReturnValue(query)
-
-      const result = await UserRepository.update(userId, {
-        name: "Updated User",
-        email: "updated@example.test",
-      })
-
-      expect(query.set).toHaveBeenCalledWith({
-        name: "Updated User",
-        email: "updated@example.test",
-      })
-
-      expect(result).toEqual({
-        user: updatedUser,
-        profile: null,
-      })
-    })
-
-    it("updates only the provided fields", async () => {
-      const updatedUser = {
-        ...userRecord,
-        name: "Updated User",
-      }
-
-      const query = createQuery([updatedUser])
-      mockDb.update.mockReturnValue(query)
-
-      const result = await UserRepository.update(userId, {
-        name: "Updated User",
-      })
-
-      expect(query.set).toHaveBeenCalledWith({
-        name: "Updated User",
-      })
-
-      expect(result?.user.name).toBe("Updated User")
-    })
-
-    it("updates image URL and image key", async () => {
-      const updatedUser = {
-        ...userRecord,
-        image: "https://example.test/avatar.png",
-        imageKey: "avatars/test.png",
-      }
-
-      const query = createQuery([updatedUser])
-      mockDb.update.mockReturnValue(query)
-
-      const result = await UserRepository.update(userId, {
-        image: {
-          url: "https://example.test/avatar.png",
-          key: "avatars/test.png",
-        },
-      })
-
-      expect(query.set).toHaveBeenCalledWith({
-        image: "https://example.test/avatar.png",
-        imageKey: "avatars/test.png",
-      })
-
-      expect(result?.user.image).toBe("https://example.test/avatar.png")
-      expect(result?.user.imageKey).toBe("avatars/test.png")
-    })
-
-    it("updates only the image URL when key is omitted", async () => {
-      const query = createQuery([
-        {
-          ...userRecord,
-          image: "https://example.test/avatar.png",
-        },
-      ])
-
-      mockDb.update.mockReturnValue(query)
-
-      await UserRepository.update(userId, {
-        image: {
-          url: "https://example.test/avatar.png",
-        },
-      })
-
-      expect(query.set).toHaveBeenCalledWith({
-        image: "https://example.test/avatar.png",
-      })
-    })
-
-    it("updates only the image key when URL is omitted", async () => {
-      const query = createQuery([
-        {
-          ...userRecord,
-          imageKey: "avatars/test.png",
-        },
-      ])
-
-      mockDb.update.mockReturnValue(query)
-
-      await UserRepository.update(userId, {
-        image: {
-          key: "avatars/test.png",
-        },
-      })
-
-      expect(query.set).toHaveBeenCalledWith({
-        imageKey: "avatars/test.png",
-      })
-    })
-
-    it("returns null when user does not exist", async () => {
-      const query = createQuery([])
-      mockDb.update.mockReturnValue(query)
-
-      const result = await UserRepository.update(userId, {
-        name: "Updated User",
-      })
-
-      expect(result).toBeNull()
-    })
-  })
-
   describe("updateRole", () => {
     it("updates user role", async () => {
       const updatedUser = {
@@ -328,6 +237,165 @@ describe("UserRepository", () => {
       expect(query.returning).toHaveBeenCalledWith({
         id: user.id,
       })
+    })
+  })
+
+  describe("update", () => {
+    it("updates user and profile with all fields and image", async () => {
+      const updatedUser = {
+        ...userRecord,
+        name: "Updated User",
+        image: "https://example.test/avatar.png",
+        imageKey: "avatar-key",
+      }
+
+      const { tx, updateQuery, insertQuery } = mockTransaction({
+        updatedUser,
+      })
+
+      const result = await UserRepository.update(userId, {
+        name: "Updated User",
+        image: {
+          url: "https://example.test/avatar.png",
+          key: "avatar-key",
+        },
+        displayName: "Updated Display",
+        bio: "Updated bio",
+        timezone: "Europe/London",
+      })
+
+      expect(mockDb.transaction).toHaveBeenCalledOnce()
+      expect(tx.update).toHaveBeenCalledOnce()
+
+      expect(updateQuery.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Updated User",
+          image: "https://example.test/avatar.png",
+          imageKey: "avatar-key",
+        })
+      )
+
+      expect(tx.insert).toHaveBeenCalledOnce()
+      expect(insertQuery.values).toHaveBeenCalledWith({
+        userId,
+        displayName: "Updated Display",
+        bio: "Updated bio",
+        timezone: "Europe/London",
+      })
+
+      expect(insertQuery.onConflictDoUpdate).toHaveBeenCalledOnce()
+      expect(tx.select).toHaveBeenCalledOnce()
+      expect(result).toEqual(userWithProfile)
+    })
+
+    it("updates user without image or profile fields", async () => {
+      const { tx } = mockTransaction()
+
+      const result = await UserRepository.update(userId, {
+        name: "Updated User",
+      })
+
+      expect(tx.update).toHaveBeenCalledOnce()
+      expect(tx.insert).not.toHaveBeenCalled()
+      expect(tx.select).toHaveBeenCalledOnce()
+      expect(result).toEqual(userWithProfile)
+    })
+
+    it("updates only the image URL", async () => {
+      const { updateQuery, tx } = mockTransaction()
+
+      await UserRepository.update(userId, {
+        image: {
+          url: "https://example.test/avatar.png",
+        },
+      })
+
+      expect(updateQuery.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          image: "https://example.test/avatar.png",
+        })
+      )
+
+      expect(updateQuery.set.mock.calls[0]![0]).not.toHaveProperty("imageKey")
+
+      expect(tx.insert).not.toHaveBeenCalled()
+    })
+
+    it("updates only the image key", async () => {
+      const { updateQuery } = mockTransaction()
+
+      await UserRepository.update(userId, {
+        image: {
+          key: "avatar-key",
+        },
+      })
+
+      expect(updateQuery.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageKey: "avatar-key",
+        })
+      )
+
+      expect(updateQuery.set.mock.calls[0]![0]).not.toHaveProperty("image")
+    })
+
+    it("does not update profile when profile fields are undefined", async () => {
+      const { tx } = mockTransaction()
+
+      await UserRepository.update(userId, {
+        image: {},
+      })
+
+      expect(tx.insert).not.toHaveBeenCalled()
+      expect(tx.update).toHaveBeenCalledOnce()
+      expect(tx.select).toHaveBeenCalledOnce()
+    })
+
+    it("returns null when user does not exist", async () => {
+      const { tx } = mockTransaction({
+        updateResult: false,
+      })
+
+      const result = await UserRepository.update(userId, {
+        name: "Updated User",
+        displayName: "Updated Display",
+      })
+
+      expect(result).toBeNull()
+      expect(tx.update).toHaveBeenCalledOnce()
+      expect(tx.insert).not.toHaveBeenCalled()
+      expect(tx.select).not.toHaveBeenCalled()
+    })
+
+    it("skips profile update when profile data is empty", async () => {
+      const { tx } = mockTransaction()
+
+      await UserRepository.update(userId, {
+        name: "Updated User",
+        displayName: undefined,
+        bio: undefined,
+        timezone: undefined,
+      })
+
+      expect(tx.update).toHaveBeenCalledOnce()
+      expect(tx.insert).not.toHaveBeenCalled()
+      expect(tx.select).toHaveBeenCalledOnce()
+    })
+
+    it("returns null when the user is not found after the update", async () => {
+      const { tx, finalQuery } = mockTransaction({
+        finalResult: null,
+      })
+
+      const result = await UserRepository.update(userId, {
+        name: "Updated User",
+      })
+
+      expect(tx.select).toHaveBeenCalledOnce()
+
+      expect(finalQuery.then).toBeDefined()
+
+      expect(result).toBeNull()
     })
   })
 })

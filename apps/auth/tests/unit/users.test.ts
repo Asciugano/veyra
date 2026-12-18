@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { UserRepository } from "../../src/repositories/user.repository.ts"
 import { UserService } from "../../src/services/user.service.ts"
+
 import {
   getMe,
   deleteMe,
   updateMe,
+  updateUser,
 } from "../../src/controllers/users.controller.ts"
 
 vi.mock("../../src/repositories/user.repository.ts", () => ({
@@ -18,6 +20,7 @@ vi.mock("../../src/repositories/user.repository.ts", () => ({
 vi.mock("../../src/services/user.service.ts", () => ({
   UserService: {
     getUserById: vi.fn(),
+    updateUser: vi.fn(),
   },
 }))
 
@@ -35,56 +38,357 @@ function createResponse() {
   return res
 }
 
-describe("Users controller - missing users", () => {
+describe("Users controller", () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it("getMe should return 404 when user does not exist", async () => {
-    vi.mocked(UserService.getUserById).mockResolvedValue(null)
+  describe("getMe", () => {
+    it("returns user data", async () => {
+      const user = {
+        user: { id: "user-id", name: "Test User" },
+        profile: null,
+      }
 
-    const req = { auth: { userId: "user-id" } } as never
-    const res = createResponse()
+      vi.mocked(UserService.getUserById).mockResolvedValue(user as never)
 
-    await getMe(req, res as never)
+      const req = {
+        auth: { userId: "user-id" },
+      } as never
 
-    expect(UserService.getUserById).toHaveBeenCalledWith("user-id")
-    expect(res.status).toHaveBeenCalledWith(404)
-    expect(res.json).toHaveBeenCalledWith({
-      message: "Unable to retrive your data",
+      const res = createResponse()
+
+      await getMe(req, res as never)
+
+      expect(UserService.getUserById).toHaveBeenCalledWith("user-id")
+      expect(res.json).toHaveBeenCalledWith(user)
+    })
+
+    it("returns 404 when user does not exist", async () => {
+      vi.mocked(UserService.getUserById).mockResolvedValue(null)
+
+      const req = {
+        auth: { userId: "user-id" },
+      } as never
+
+      const res = createResponse()
+
+      await getMe(req, res as never)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Unable to retrive your data",
+      })
     })
   })
 
-  it("deleteMe should return 404 when user does not exist", async () => {
-    vi.mocked(UserRepository.delete).mockResolvedValue(false)
+  describe("deleteMe", () => {
+    it("deletes the authenticated user", async () => {
+      vi.mocked(UserRepository.delete).mockResolvedValue(true)
 
-    const req = { auth: { userId: "user-id" } } as never
-    const res = createResponse()
+      const req = {
+        auth: { userId: "user-id" },
+      } as never
 
-    await deleteMe(req, res as never)
+      const res = createResponse()
 
-    expect(UserRepository.delete).toHaveBeenCalledWith("user-id")
-    expect(res.status).toHaveBeenCalledWith(404)
-    expect(res.json).toHaveBeenCalledWith({
-      message: "Impossible to delete this user",
+      await deleteMe(req, res as never)
+
+      expect(UserRepository.delete).toHaveBeenCalledWith("user-id")
+      expect(res.status).toHaveBeenCalledWith(204)
+      expect(res.send).toHaveBeenCalled()
+    })
+
+    it("returns 404 when user does not exist", async () => {
+      vi.mocked(UserRepository.delete).mockResolvedValue(false)
+
+      const req = {
+        auth: { userId: "user-id" },
+      } as never
+
+      const res = createResponse()
+
+      await deleteMe(req, res as never)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Impossible to delete this user",
+      })
     })
   })
 
-  it("updateMe should return 404 when user does not exist", async () => {
-    vi.mocked(UserRepository.update).mockResolvedValue(null)
+  describe("updateMe", () => {
+    it("updates user fields", async () => {
+      const data = {
+        name: "Updated User",
+        email: "updated@example.test",
+      }
 
-    const req = {
-      auth: { userId: "user-id" },
-      body: {},
-    } as never
-    const res = createResponse()
+      const updated = {
+        user: {
+          id: "user-id",
+          ...data,
+        },
+        profile: null,
+      }
 
-    await updateMe(req, res as never)
+      vi.mocked(UserRepository.update).mockResolvedValue(updated as never)
 
-    expect(UserRepository.update).toHaveBeenCalledWith("user-id", {})
-    expect(res.status).toHaveBeenCalledWith(404)
-    expect(res.json).toHaveBeenCalledWith({
-      message: "Unable to update the requested user",
+      const req = {
+        auth: { userId: "user-id" },
+        body: data,
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).toHaveBeenCalledWith("user-id", data)
+      expect(res.json).toHaveBeenCalledWith(updated)
+    })
+
+    it("updates profile fields", async () => {
+      const data = {
+        displayName: "Updated",
+        bio: "Updated biography",
+        timezone: "Europe/Rome",
+      }
+
+      const updated = {
+        user: { id: "user-id", name: "Test User" },
+        profile: data,
+      }
+
+      vi.mocked(UserRepository.update).mockResolvedValue(updated as never)
+
+      const req = {
+        auth: { userId: "user-id" },
+        body: data,
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).toHaveBeenCalledWith("user-id", data)
+      expect(res.json).toHaveBeenCalledWith(updated)
+    })
+
+    it("updates user and profile fields together", async () => {
+      const data = {
+        name: "Updated User",
+        email: "updated@example.test",
+        displayName: "Updated",
+        bio: "Updated biography",
+        timezone: "Europe/Rome",
+      }
+
+      const updated = {
+        user: {
+          id: "user-id",
+          name: data.name,
+          email: data.email,
+        },
+        profile: {
+          displayName: data.displayName,
+          bio: data.bio,
+          timezone: data.timezone,
+        },
+      }
+
+      vi.mocked(UserRepository.update).mockResolvedValue(updated as never)
+
+      const req = {
+        auth: { userId: "user-id" },
+        body: data,
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).toHaveBeenCalledWith("user-id", data)
+      expect(res.json).toHaveBeenCalledWith(updated)
+    })
+
+    it("returns 404 when user does not exist", async () => {
+      const data = { name: "Updated User" }
+
+      vi.mocked(UserRepository.update).mockResolvedValue(null)
+
+      const req = {
+        auth: { userId: "user-id" },
+        body: data,
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).toHaveBeenCalledWith("user-id", data)
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(res.json).toHaveBeenCalledWith({
+        message: "Unable to update the requested user",
+      })
+    })
+
+    it("rejects an empty body", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {},
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Invalid data" })
+      )
+    })
+
+    it("rejects invalid profile data", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {
+          displayName: "A",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it("rejects privilege escalation through role", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {
+          name: "Updated User",
+          role: "ADMIN",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Invalid data" })
+      )
+    })
+
+    it("rejects privilege escalation through permissions", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {
+          name: "Updated User",
+          permissions: ["ADMIN"],
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it("rejects an invalid role value", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {
+          name: "Updated User",
+          role: "SUPER_ADMIN",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it("accepts valid IANA timezones", async () => {
+      const data = {
+        timezone: "Europe/Rome",
+      }
+
+      vi.mocked(UserRepository.update).mockResolvedValue({
+        user: { id: "user-id", name: "Test User" },
+        profile: { timezone: "Europe/Rome" },
+      } as never)
+
+      const req = {
+        auth: { userId: "user-id" },
+        body: data,
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).toHaveBeenCalledWith("user-id", data)
+      expect(res.json).toHaveBeenCalled()
+    })
+
+    it("rejects invalid IANA timezones", async () => {
+      const req = {
+        auth: { userId: "user-id" },
+        body: {
+          timezone: "Invalid/Timezone",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateMe(req, res as never)
+
+      expect(UserRepository.update).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+    })
+  })
+
+  describe("updateUser", () => {
+    it("rejects privilege escalation through role", async () => {
+      const req = {
+        params: { id: "target-user-id" },
+        body: {
+          name: "Updated User",
+          role: "ADMIN",
+        },
+      } as never
+
+      const res = createResponse()
+
+      await updateUser(req, res as never)
+
+      expect(UserService.updateUser).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it("rejects an empty body", async () => {
+      const req = {
+        params: { id: "target-user-id" },
+        body: {},
+      } as never
+
+      const res = createResponse()
+
+      await updateUser(req, res as never)
+
+      expect(UserService.updateUser).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(400)
     })
   })
 })

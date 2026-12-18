@@ -7,7 +7,7 @@ import { createTestId } from "@workspace/tests/helpers"
 import { UserRole } from "@workspace/types"
 import { app } from "../../src/app.ts"
 
-import { setupIntegrationDatabase } from "./helers/database.ts"
+import { setupIntegrationDatabase } from "./helpers/database.ts"
 
 const password = "VeyraTest123!"
 

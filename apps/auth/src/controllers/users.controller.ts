@@ -1,4 +1,4 @@
-import type { UpdateProfileInput } from "@workspace/types"
+import { updateProfileSchema } from "@workspace/types"
 import type { Request, Response } from "express"
 
 import { UserService } from "../services/user.service.ts"
@@ -50,7 +50,14 @@ export async function deleteMe(req: Request, res: Response) {
 }
 
 export async function updateMe(req: Request, res: Response) {
-  const data: UpdateProfileInput = req.body
+  const validation = updateProfileSchema.safeParse(req.body)
+
+  if (!validation.success)
+    return res
+      .status(400)
+      .json({ message: "Invalid data", errors: validation.error.issues })
+
+  const data = validation.data
   const user = await UserRepository.update(req.auth?.userId!, data)
 
   if (!user)
@@ -73,7 +80,14 @@ export async function getUserById(req: Request<{ id: string }>, res: Response) {
 }
 
 export async function updateUser(req: Request<{ id: string }>, res: Response) {
-  const data: UpdateProfileInput = req.body
+  const validation = updateProfileSchema.safeParse(req.body)
+
+  if (!validation.success)
+    return res
+      .status(400)
+      .json({ message: "Invalid data", errors: validation.error.issues })
+
+  const data = validation.data
 
   const user = await UserService.updateUser(req.params.id, data)
 

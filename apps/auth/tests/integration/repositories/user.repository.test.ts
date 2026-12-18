@@ -5,13 +5,13 @@ import { db, user, userProfile } from "@workspace/db-auth"
 import { createTestId } from "@workspace/tests/helpers"
 
 import { UserRepository } from "../../../src/repositories/user.repository.ts"
-import { setupIntegrationDatabase } from "../helers/database.ts"
+import { setupIntegrationDatabase } from "../helpers/database.ts"
 
 setupIntegrationDatabase()
 
 const createdUserIds: string[] = []
 
-async function createUser() {
+async function createUser(): Promise<typeof user.$inferSelect> {
   const id = `user-${createTestId()}`
 
   const [created] = await db
@@ -23,12 +23,18 @@ async function createUser() {
     })
     .returning()
 
+  if (!created) {
+    throw new Error("Unable to create test user")
+  }
+
   createdUserIds.push(id)
 
   return created
 }
 
-async function createProfile(userId: string) {
+async function createProfile(
+  userId: string
+): Promise<typeof userProfile.$inferSelect> {
   const [created] = await db
     .insert(userProfile)
     .values({
@@ -38,6 +44,10 @@ async function createProfile(userId: string) {
       timezone: "Europe/Rome",
     })
     .returning()
+
+  if (!created) {
+    throw new Error("Unable to create test profile")
+  }
 
   return created
 }
@@ -54,24 +64,24 @@ describe("UserRepository integration", () => {
   describe("findById", () => {
     it("returns user with profile", async () => {
       const created = await createUser()
-      const profile = await createProfile(created!.id)
+      const profile = await createProfile(created.id)
 
-      const result = await UserRepository.findById(created!.id)
+      const result = await UserRepository.findById(created.id)
 
       expect(result).not.toBeNull()
-      expect(result?.user.id).toBe(created!.id)
-      expect(result?.user.email).toBe(created!.email)
-      expect(result?.profile?.id).toBe(profile!.id)
+      expect(result?.user.id).toBe(created.id)
+      expect(result?.user.email).toBe(created.email)
+      expect(result?.profile?.id).toBe(profile.id)
       expect(result?.profile?.displayName).toBe("Test Display")
     })
 
     it("returns user with null profile when profile does not exist", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.findById(created!.id)
+      const result = await UserRepository.findById(created.id)
 
       expect(result).not.toBeNull()
-      expect(result?.user.id).toBe(created!.id)
+      expect(result?.user.id).toBe(created.id)
       expect(result?.profile).toBeNull()
     })
 
@@ -83,17 +93,17 @@ describe("UserRepository integration", () => {
   })
 
   describe("findAll", () => {
-    it("returns users with their profiles", async () => {
+    it("returns users with and without profiles", async () => {
       const firstUser = await createUser()
       const secondUser = await createUser()
 
-      await createProfile(firstUser!.id)
+      await createProfile(firstUser.id)
 
       const result = await UserRepository.findAll()
 
-      const first = result.find((item) => item.user.id === firstUser!.id)
+      const first = result.find((item) => item.user.id === firstUser.id)
 
-      const second = result.find((item) => item.user.id === secondUser!.id)
+      const second = result.find((item) => item.user.id === secondUser.id)
 
       expect(first).toBeDefined()
       expect(first?.profile?.displayName).toBe("Test Display")
@@ -110,75 +120,189 @@ describe("UserRepository integration", () => {
   })
 
   describe("update", () => {
-    it("updates user name and email", async () => {
+    it("updates user fields", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.update(created!.id, {
-        name: "Updated User",
-        email: "updated@example.test",
+      const result = await UserRepository.update(created.id, {
+        name: "New User",
+        email: `updated-${created.id}@example.test`,
       })
 
       expect(result).not.toBeNull()
-      expect(result?.user.name).toBe("Updated User")
-      expect(result?.user.email).toBe("updated@example.test")
+      expect(result?.user.name).toBe("New User")
+      expect(result?.user.email).toBe(`updated-${created.id}@example.test`)
       expect(result?.profile).toBeNull()
     })
 
-    it("updates only provided fields", async () => {
+    it("updates only profile fields", async () => {
       const created = await createUser()
 
-      const originalEmail = created!.email
-
-      const result = await UserRepository.update(created!.id, {
-        name: "Updated Name",
+      const result = await UserRepository.update(created.id, {
+        bio: "Updated bio",
       })
 
-      expect(result?.user.name).toBe("Updated Name")
-      expect(result?.user.email).toBe(originalEmail)
+      expect(result).not.toBeNull()
+      expect(result?.user.name).toBe("Test User")
+      expect(result?.profile?.bio).toBe("Updated bio")
+    })
+
+    it("creates a profile when it does not exist", async () => {
+      const created = await createUser()
+
+      const result = await UserRepository.update(created.id, {
+        displayName: "New Display",
+        bio: "New biography",
+        timezone: "Europe/London",
+      })
+
+      expect(result).not.toBeNull()
+      expect(result?.profile).not.toBeNull()
+      expect(result?.profile?.displayName).toBe("New Display")
+      expect(result?.profile?.bio).toBe("New biography")
+      expect(result?.profile?.timezone).toBe("Europe/London")
+    })
+
+    it("updates an existing profile", async () => {
+      const created = await createUser()
+      await createProfile(created.id)
+
+      const result = await UserRepository.update(created.id, {
+        displayName: "New Display",
+        bio: "New biography",
+        timezone: "Europe/London",
+      })
+
+      expect(result).not.toBeNull()
+      expect(result?.user.name).toBe("Test User")
+      expect(result?.profile?.displayName).toBe("New Display")
+      expect(result?.profile?.bio).toBe("New biography")
+      expect(result?.profile?.timezone).toBe("Europe/London")
+    })
+
+    it("updates only provided profile fields", async () => {
+      const created = await createUser()
+      await createProfile(created.id)
+
+      const result = await UserRepository.update(created.id, {
+        displayName: "New Display",
+      })
+
+      expect(result?.profile?.displayName).toBe("New Display")
+      expect(result?.profile?.bio).toBe("Test bio")
+      expect(result?.profile?.timezone).toBe("Europe/Rome")
+    })
+
+    it("updates user and profile fields together", async () => {
+      const created = await createUser()
+      await createProfile(created.id)
+
+      const result = await UserRepository.update(created.id, {
+        name: "New User",
+        email: `updated-${created.id}@example.test`,
+        displayName: "New Display",
+        bio: "New biography",
+        timezone: "Europe/London",
+      })
+
+      expect(result).not.toBeNull()
+      expect(result?.user.name).toBe("New User")
+      expect(result?.user.email).toBe(`updated-${created.id}@example.test`)
+      expect(result?.profile?.displayName).toBe("New Display")
+      expect(result?.profile?.bio).toBe("New biography")
+      expect(result?.profile?.timezone).toBe("Europe/London")
+    })
+
+    it("does not create a profile when only user fields are updated", async () => {
+      const created = await createUser()
+
+      const result = await UserRepository.update(created.id, {
+        name: "New User",
+      })
+
+      expect(result?.user.name).toBe("New User")
+      expect(result?.profile).toBeNull()
+    })
+
+    it("does not modify user fields when only profile fields are updated", async () => {
+      const created = await createUser()
+      await createProfile(created.id)
+
+      const result = await UserRepository.update(created.id, {
+        bio: "New biography",
+      })
+
+      expect(result?.user.name).toBe("Test User")
+      expect(result?.user.email).toBe(created.email)
+      expect(result?.profile?.bio).toBe("New biography")
     })
 
     it("updates image URL and image key", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.update(created!.id, {
+      const result = await UserRepository.update(created.id, {
         image: {
           url: "https://example.test/avatar.png",
-          key: "avatars/test.png",
+          key: "avatar-key",
         },
       })
 
+      expect(result).not.toBeNull()
       expect(result?.user.image).toBe("https://example.test/avatar.png")
-
-      expect(result?.user.imageKey).toBe("avatars/test.png")
+      expect(result?.user.imageKey).toBe("avatar-key")
     })
 
     it("updates only image URL", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.update(created!.id, {
+      const result = await UserRepository.update(created.id, {
         image: {
-          url: "https://example.test/new-avatar.png",
+          url: "https://example.test/avatar.png",
         },
       })
 
-      expect(result?.user.image).toBe("https://example.test/new-avatar.png")
+      expect(result?.user.image).toBe("https://example.test/avatar.png")
+      expect(result?.user.imageKey).toBeNull()
     })
 
     it("updates only image key", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.update(created!.id, {
+      const result = await UserRepository.update(created.id, {
         image: {
-          key: "avatars/new-key.png",
+          key: "avatar-key",
         },
       })
 
-      expect(result?.user.imageKey).toBe("avatars/new-key.png")
+      expect(result?.user.image).toBeNull()
+      expect(result?.user.imageKey).toBe("avatar-key")
+    })
+
+    it("does not update profile when profile fields are undefined", async () => {
+      const created = await createUser()
+
+      const result = await UserRepository.update(created.id, {
+        name: "New User",
+        displayName: undefined,
+        bio: undefined,
+        timezone: undefined,
+      })
+
+      expect(result).not.toBeNull()
+      expect(result?.user.name).toBe("New User")
+      expect(result?.profile).toBeNull()
     })
 
     it("returns null when user does not exist", async () => {
       const result = await UserRepository.update(`missing-${createTestId()}`, {
-        name: "Updated User",
+        name: "Updated Name",
+      })
+
+      expect(result).toBeNull()
+    })
+
+    it("returns null when user does not exist while updating user fields", async () => {
+      const result = await UserRepository.update(`missing-${createTestId()}`, {
+        name: "Updated Name",
       })
 
       expect(result).toBeNull()
@@ -189,7 +313,7 @@ describe("UserRepository integration", () => {
     it("updates user role to ADMIN", async () => {
       const created = await createUser()
 
-      const result = await UserRepository.updateRole(created!.id, "ADMIN")
+      const result = await UserRepository.updateRole(created.id, "ADMIN")
 
       expect(result).not.toBeNull()
       expect(result?.user.role).toBe("ADMIN")
@@ -199,9 +323,9 @@ describe("UserRepository integration", () => {
     it("updates user role to USER", async () => {
       const created = await createUser()
 
-      await UserRepository.updateRole(created!.id, "ADMIN")
+      await UserRepository.updateRole(created.id, "ADMIN")
 
-      const result = await UserRepository.updateRole(created!.id, "USER")
+      const result = await UserRepository.updateRole(created.id, "USER")
 
       expect(result?.user.role).toBe("USER")
     })
@@ -220,9 +344,8 @@ describe("UserRepository integration", () => {
     it("deletes user", async () => {
       const created = await createUser()
 
-      const deleted = await UserRepository.delete(created!.id)
-
-      const result = await UserRepository.findById(created!.id)
+      const deleted = await UserRepository.delete(created.id)
+      const result = await UserRepository.findById(created.id)
 
       expect(deleted).toBe(true)
       expect(result).toBeNull()
@@ -230,14 +353,14 @@ describe("UserRepository integration", () => {
 
     it("deletes associated profile through cascade", async () => {
       const created = await createUser()
-      const profile = await createProfile(created!.id)
+      const profile = await createProfile(created.id)
 
-      const deleted = await UserRepository.delete(created!.id)
+      const deleted = await UserRepository.delete(created.id)
 
       const [remainingProfile] = await db
         .select()
         .from(userProfile)
-        .where(eq(userProfile.id, profile!.id))
+        .where(eq(userProfile.id, profile.id))
 
       expect(deleted).toBe(true)
       expect(remainingProfile).toBeUndefined()

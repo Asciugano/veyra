@@ -27,18 +27,59 @@ export const UserRepository: Repository = {
   },
 
   async update(userId, data) {
-    const { image, ...userData } = data
-    const [updated] = await db
-      .update(user)
-      .set({
+    const { image, displayName, bio, timezone, ...userData } = data
+
+    const profileData = {
+      ...(displayName !== undefined && { displayName }),
+      ...(bio !== undefined && { bio }),
+      ...(timezone !== undefined && { timezone }),
+    }
+
+    return db.transaction(async (tx) => {
+      const userUpdate = {
         ...userData,
         ...(image?.url !== undefined && { image: image.url }),
         ...(image?.key !== undefined && { imageKey: image.key }),
-      })
-      .where(eq(user.id, userId))
-      .returning()
+        updatedAt: new Date(),
+      }
 
-    return updated ? { user: updated, profile: null } : null
+      if (Object.keys(userUpdate).length > 0) {
+        const [updatedUser] = await tx
+          .update(user)
+          .set(userUpdate)
+          .where(eq(user.id, userId))
+          .returning()
+
+        if (!updatedUser) return null
+      }
+
+      if (Object.keys(profileData).length > 0) {
+        await tx
+          .insert(userProfile)
+          .values({
+            userId,
+            ...profileData,
+          })
+          .onConflictDoUpdate({
+            target: userProfile.userId,
+            set: {
+              ...profileData,
+              updatedAt: new Date(),
+            },
+          })
+      }
+
+      const [result] = await tx
+        .select({
+          user,
+          profile: userProfile,
+        })
+        .from(user)
+        .leftJoin(userProfile, eq(user.id, userProfile.userId))
+        .where(eq(user.id, userId))
+
+      return result ?? null
+    })
   },
 
   async delete(userId) {
