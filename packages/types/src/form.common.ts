@@ -11,3 +11,12 @@ export const timezoneSchema = z.string().refine(
   },
   { error: "Invalid timezone" }
 )
+
+export function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("")
+}

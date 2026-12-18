@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { db, user } from "@workspace/db-auth"
 import { createTestId } from "@workspace/tests/helpers"
-import { UserRole } from "@workspace/types"
+import { getInitials, UserRole } from "@workspace/types"
 import { app } from "../../src/app.ts"
 
 import { setupIntegrationDatabase } from "./helpers/database.ts"
@@ -112,7 +112,7 @@ describe("Users endpoints", () => {
 
       expect(response.body.profile).toMatchObject({
         userId: createdUser.id,
-        displayName: createdUser.name,
+        displayName: getInitials(createdUser.name),
         bio: null,
         timezone: "UTC",
       })
