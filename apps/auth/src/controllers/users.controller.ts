@@ -69,12 +69,15 @@ export async function updateMe(req: Request, res: Response) {
 }
 
 export async function getUserById(req: Request<{ id: string }>, res: Response) {
-  const user = await UserService.getUserById(req.params.id)
+  let user = null
+  if (req.auth?.userRole === "ADMIN")
+    user = await UserService.getFullUserById(req.params.id)
+  else user = await UserService.getUserById(req.params.id)
 
   if (!user)
     return res
       .status(404)
-      .json({ message: "Unable to user the requested user" })
+      .json({ message: "Unable to find the requested user" })
 
   return res.json(user)
 }

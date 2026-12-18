@@ -32,11 +32,18 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (createdUser) => {
+          const initials = createdUser.name
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((part) => part.charAt(0).toUpperCase())
+            .join("")
+
           await db
             .insert(userProfile)
             .values({
               userId: createdUser.id,
-              displayName: createdUser.name,
+              displayName: initials,
             })
             .onConflictDoNothing()
         },

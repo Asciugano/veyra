@@ -34,7 +34,7 @@ app.get("/api/health", (_req, res) => {
   })
 })
 
-app.use("/users", UserRoutes)
+app.use("/api/users", UserRoutes)
 
 app.use(ErrorHandler)
 

@@ -6,7 +6,20 @@ export const UserRepository: Repository = {
   async findById(userId) {
     const [find] = await db
       .select({
-        user: user,
+        user,
+        profile: userProfile,
+      })
+      .from(user)
+      .leftJoin(userProfile, eq(user.id, userProfile.userId))
+      .where(eq(user.id, userId))
+
+    return find ?? null
+  },
+
+  async findFullById(userId) {
+    const [find] = await db
+      .select({
+        user,
         profile: userProfile,
       })
       .from(user)
@@ -19,7 +32,7 @@ export const UserRepository: Repository = {
   async findAll() {
     return await db
       .select({
-        user: user,
+        user,
         profile: userProfile,
       })
       .from(user)

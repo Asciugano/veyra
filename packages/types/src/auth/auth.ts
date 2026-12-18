@@ -25,3 +25,12 @@ export interface UserWithProfile {
   user: User
   profile: UserProfile | null
 }
+
+export type UserProfileResponse = Omit<UserProfile, "userId">
+
+export type UserResponse = Omit<User, "emailVerified" | "imageKey">
+
+export interface UserWithProfileResponse {
+  user: UserResponse
+  profile: UserProfileResponse | null
+}
