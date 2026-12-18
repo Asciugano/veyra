@@ -89,6 +89,11 @@ jobs:
             'GATEWAY_URL=http://localhost:8000' \
             'BETTER_AUTH_URL=http://localhost:8000' \
             > apps/auth/tests/.env.test
+          printf '%s\n' \
+            'DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres' \
+            'GATEWAY_URL=http://localhost:8000' \
+            'BETTER_AUTH_URL=http://localhost:8000' \
+            > apps/meeting/tests/.env.test
 
       - name: Run tests
         run: pnpm exec turbo run test
