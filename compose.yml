@@ -4,18 +4,39 @@ services:
   # --------------------------------------------------
   # PostgreSQL
   # --------------------------------------------------
-  postgres:
+  postgres_auth:
     image: postgres:17-alpine
-    container_name: veyra-postgres
+    container_name: veyra-postgres-auth
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_AUTH_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_AUTH_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_AUTH_DB}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - veyra-network
+
+  postgres-meetings:
+    image: postgres:17-alpine
+    container_name: veyra-postgres-meetings
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_MEETINGS_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_MEETINGS_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_MEETINGS_DB}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres-meetings-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -139,6 +160,7 @@ networks:
 # Volumes
 # --------------------------------------------------
 volumes:
-  postgres-data:
+  postgres-auth-data:
+  postgres-meetings-data:
   redis-data:
   storage-data:

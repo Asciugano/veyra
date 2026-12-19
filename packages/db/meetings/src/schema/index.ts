@@ -1,0 +1,7 @@
+export * from "./meeting.schema.ts"
+export * from "./invitation.schema.ts"
+export * from "./partecipant.schema.ts"
+export * from "./recording.schema.ts"
+export * from "./settings.schema.ts"
+export * from "./types.ts"
+export * from "./relations.ts"
