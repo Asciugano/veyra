@@ -1,6 +1,12 @@
-import type { NewMeeting, Meeting } from "@workspace/types"
-import type { MeetingService as Service } from "../interfaces/meeting.service.interface.ts"
+import type {
+  CreateMeetingInput,
+  Meeting,
+  MeetingResponse,
+  UpdateMeetingInput,
+} from "@workspace/types"
 import type { MeetingRepository } from "../interfaces/meeting.repository.interface.ts"
+import type { MeetingService as Service } from "../interfaces/meeting.service.interface.ts"
+import { randomUUIDv7 } from "node:crypto"
 
 export class MeetingService implements Service {
   private readonly repository: MeetingRepository
@@ -9,22 +15,29 @@ export class MeetingService implements Service {
     this.repository = repository
   }
 
-  async createMeeting(data: NewMeeting): Promise<Meeting | null> {
+  private generateRoomName(): string {
+    return `veyra-${randomUUIDv7()}`
+  }
+
+  async createMeeting(
+    data: CreateMeetingInput
+  ): Promise<MeetingResponse | null> {
+    if (!data.roomName) data.roomName = this.generateRoomName()
     return await this.repository.create(data)
   }
-  async getAllMeetingForUser(userId: string): Promise<Meeting[]> {
+  async getAllMeetingForUser(userId: string): Promise<MeetingResponse[]> {
     return await this.repository.findAllForUser(userId)
   }
   async getAllMeetings(): Promise<Meeting[]> {
     return await this.repository.findAll()
   }
-  async getMeetingById(meetingId: string): Promise<Meeting | null> {
+  async getMeetingById(meetingId: string): Promise<MeetingResponse | null> {
     return await this.repository.findById(meetingId)
   }
   async updateMeeting(
     meetingId: string,
-    data: NewMeeting
-  ): Promise<Meeting | null> {
+    data: UpdateMeetingInput
+  ): Promise<MeetingResponse | null> {
     return await this.repository.update(meetingId, data)
   }
   async deleteMeeting(meetingId: string): Promise<boolean> {

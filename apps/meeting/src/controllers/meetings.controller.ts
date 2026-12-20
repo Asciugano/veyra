@@ -1,13 +1,22 @@
 import type { Request, Response } from "express"
 import { MeetingRepository } from "../repositories/meeting.repository.ts"
 import { MeetingService } from "../services/meeting.service.ts"
-import type { NewMeeting } from "@workspace/types"
+import { createMeetingSchema, updateMeetingSchema } from "@workspace/types"
 
 const service = new MeetingService(MeetingRepository)
 
 export async function createMeeting(req: Request, res: Response) {
-  // TODO: DTOs
-  const data: NewMeeting = req.body
+  const validation = createMeetingSchema.safeParse(req.body)
+
+  if (!validation.success)
+    return res.status(400).json({
+      message: "Invalid data",
+      errors: validation.error.issues,
+    })
+
+  const { data } = validation
+
+  if (!data.hostId) data.hostId = req.auth!.userId!
 
   const meeting = await service.createMeeting(data)
 
@@ -57,7 +66,15 @@ export async function updateMeeting(
   req: Request<{ id: string }>,
   res: Response
 ) {
-  const data = req.body
+  const validation = updateMeetingSchema.safeParse(req.body)
+
+  if (!validation.success)
+    return res.status(400).json({
+      message: "Invalid Data",
+      errors: validation.error.issues,
+    })
+
+  const { data } = validation
 
   const meeting = await service.updateMeeting(req.params.id, data)
   if (!meeting)
