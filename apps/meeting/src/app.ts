@@ -3,6 +3,7 @@ import { createLogger, createHttpLogger } from "@workspace/logger"
 import cors from "cors"
 import { getAllowedOrigins } from "./config/cors.ts"
 import { ErrorHandler } from "./middlewares/error-handler.ts"
+import MeetingRoutes from "./routes/meetings.routes.ts"
 
 const app: Express = express()
 
@@ -27,6 +28,8 @@ app.get("/api/health", (_req, res) => {
     timestamp: new Date(),
   })
 })
+
+app.use("/api/meetings", MeetingRoutes)
 
 app.use(ErrorHandler)
 

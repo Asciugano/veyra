@@ -1,3 +1,5 @@
+import type { Meeting, MeetingSetting } from "@workspace/db-meetings"
+
 export type {
   Meeting,
   NewMeeting,
@@ -23,3 +25,15 @@ export {
   MeetingPartecipantRole,
   MeetingPartecipantStatus,
 } from "@workspace/db-meetings"
+
+export type MeetingSettingResponse = Omit<
+  MeetingSetting,
+  "passwordProtection"
+> & {
+  passwordProtected: boolean
+}
+
+export type MeetingResponse = {
+  meeting: Meeting
+  settings: MeetingSettingResponse | null
+}
