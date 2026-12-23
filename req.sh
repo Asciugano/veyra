@@ -8,6 +8,8 @@ shift 2
 BODY_FILE=$(mktemp)
 
 curl -sS \
+  --connect-timeout 5 \
+  --max-time 15 \
   -D /dev/stderr \
   -o "$BODY_FILE" \
   -X "$METHOD" "$URL" \

@@ -1,0 +1,26 @@
+{
+  "name": "@workspace/jwt",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@workspace/types": "workspace:*",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@workspace/typescript-config": "workspace:*",
+    "eslint": "^10.17.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

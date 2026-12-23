@@ -4,6 +4,7 @@ import { db } from "@workspace/db-auth"
 import { userProfile } from "../../../../packages/db/auth/src/schema/user-profile.schema.ts"
 import { randomUUIDv7 } from "node:crypto"
 import { getInitials } from "@workspace/types"
+import { jwt } from "better-auth/plugins"
 
 export const auth = betterAuth({
   user: {
@@ -44,6 +45,19 @@ export const auth = betterAuth({
       },
     },
   },
+  plugins: [
+    jwt({
+      jwt: {
+        definePayload: ({ user }) => ({
+          sub: user.id,
+          userRole: user["role"],
+        }),
+        issuer: process.env["AUTH_ISSUER"],
+        audience: "veyra-services",
+        expirationTime: "15min",
+      },
+    }),
+  ],
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,

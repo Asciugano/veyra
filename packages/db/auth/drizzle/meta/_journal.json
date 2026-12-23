@@ -15,6 +15,13 @@
       "when": 1797350048837,
       "tag": "0001_add-user-profile",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798047849123,
+      "tag": "0002_add-jwks",
+      "breakpoints": true
     }
   ]
 }

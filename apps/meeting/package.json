@@ -21,6 +21,7 @@
     "@workspace/db-meetings": "workspace:*",
     "@workspace/logger": "workspace:*",
     "@workspace/types": "workspace:*",
+    "@workspace/jwt": "workspace:*",
     "cors": "^2.8.6",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0"
