@@ -2,6 +2,7 @@ import { UserRole, type UserRoleType } from "@workspace/types"
 import { fromNodeHeaders } from "better-auth/node"
 import type { NextFunction, Request, Response } from "express"
 import { auth } from "../lib/auth.js"
+import { requireRole as jwtRequireRole } from "@workspace/jwt"
 
 export async function requireAuth(
   req: Request,
@@ -24,6 +25,7 @@ export async function requireAuth(
     req.auth = {
       userId: session.user.id,
       userRole: session.user.role ?? UserRole.USER,
+      authToken: session.session.token,
     }
 
     next()
@@ -35,7 +37,7 @@ export async function requireAuth(
 
 export function requireRole(...allowedRoles: UserRoleType[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.auth || !allowedRoles.includes(req.auth.userRole!)) {
+    if (!jwtRequireRole(req.auth, ...allowedRoles)) {
       res.status(403).json({
         message: "You dont' have the permissions for this",
       })

@@ -5,6 +5,7 @@ declare global {
   namespace Express {
     interface Request {
       auth?: AuthContext
+      authToken: string | null
     }
   }
 }
