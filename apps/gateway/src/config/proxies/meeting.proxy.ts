@@ -13,12 +13,11 @@ export const meetingProxy = createProxyMiddleware({
   proxyTimeout: 5000,
   timeout: 10000,
 
-  pathRewrite: (path) => `/api/meetings/${path}`,
-
+  pathRewrite: (path) => `/api/meetings/${path.replace(/^\/+/, "")}`,
   on: {
     proxyReq: (proxyReq, req) => {
       const expressReq = req as Request
-      const token = expressReq.authToken
+      const token = expressReq.auth!.authToken
 
       if (token) {
         proxyReq.setHeader("Authorization", `Bearer ${token}`)

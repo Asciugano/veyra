@@ -10,5 +10,5 @@ export const authProxy = createProxyMiddleware({
   proxyTimeout: 5000,
   timeout: 10000,
 
-  pathRewrite: (path) => `/api/${path}`,
+  pathRewrite: (path) => `/api/auth/${path.replace(/^\/+/, "")}`,
 })

@@ -68,7 +68,6 @@ export async function getAuthToken(
 
   try {
     req.auth = await verifyToken(token)
-    req.authToken = token
 
     next()
   } catch {

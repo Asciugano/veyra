@@ -30,5 +30,6 @@ export async function verifyToken(token: string): Promise<AuthContext> {
   return {
     userId: payload.sub,
     userRole: payload["userRole"] as UserRoleType,
+    authToken: token,
   }
 }

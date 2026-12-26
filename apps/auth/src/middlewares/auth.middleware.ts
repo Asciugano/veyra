@@ -25,6 +25,7 @@ export async function requireAuth(
     req.auth = {
       userId: session.user.id,
       userRole: session.user.role ?? UserRole.USER,
+      authToken: session.session.token,
     }
 
     next()

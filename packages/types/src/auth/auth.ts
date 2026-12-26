@@ -19,6 +19,8 @@ export { UserRole } from "@workspace/db-auth"
 export interface AuthContext {
   userId?: string
   userRole?: UserRoleType
+
+  authToken: string | null
 }
 
 export interface UserWithProfile {
