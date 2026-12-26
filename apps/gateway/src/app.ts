@@ -1,21 +1,16 @@
-import express, { type Express } from "express"
 import cors from "cors"
+import express, { type Express } from "express"
 
-import { ErrorHandler } from "./middlewares/error-handler.ts"
 import { createHttpLogger, createLogger } from "@workspace/logger"
-import { getAllowedOrigins } from "./config/cors.ts"
+import { corsConfig } from "./config/cors.ts"
+import { ErrorHandler } from "./middlewares/error-handler.ts"
 import proxyRoutes from "./routes/routes.route.ts"
 
 const app: Express = express()
 
 const logger = createLogger({ service: "gateway" })
 
-app.use(
-  cors({
-    origin: getAllowedOrigins(),
-    credentials: true,
-  })
-)
+app.use(cors(corsConfig))
 
 app.use(createHttpLogger({ logger }))
 

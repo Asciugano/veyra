@@ -45,7 +45,10 @@ describe("requireAuth", () => {
     getSession.mockResolvedValue({
       user: {
         id: "user-123",
-        role: "USER",
+        role: UserRole.USER,
+      },
+      session: {
+        token: "session-token-123",
       },
     })
 
@@ -53,7 +56,8 @@ describe("requireAuth", () => {
 
     expect(req.auth).toEqual({
       userId: "user-123",
-      userRole: "USER",
+      userRole: UserRole.USER,
+      authToken: "session-token-123",
     })
 
     expect(next).toHaveBeenCalledOnce()
@@ -97,6 +101,9 @@ describe("requireAuth", () => {
         id: "user-123",
         role: null,
       },
+      session: {
+        token: "session-token-123",
+      },
     })
 
     await requireAuth(req, res, next)
@@ -104,6 +111,7 @@ describe("requireAuth", () => {
     expect(req.auth).toEqual({
       userId: "user-123",
       userRole: UserRole.USER,
+      authToken: "session-token-123",
     })
 
     expect(next).toHaveBeenCalledOnce()

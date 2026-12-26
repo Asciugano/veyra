@@ -31,6 +31,7 @@ describe("requireRole", () => {
     const { req, res, next } = createMocks({
       userId: "user-123",
       userRole: UserRole.ADMIN,
+      authToken: null,
     })
 
     const middleware = requireRole(UserRole.ADMIN)
@@ -46,6 +47,7 @@ describe("requireRole", () => {
     const { req, res, next } = createMocks({
       userId: "user-123",
       userRole: UserRole.USER,
+      authToken: null,
     })
 
     const middleware = requireRole(UserRole.ADMIN)
@@ -77,6 +79,7 @@ describe("requireRole", () => {
     const { req, res, next } = createMocks({
       userId: "user-123",
       userRole: UserRole.USER,
+      authToken: null,
     })
 
     const middleware = requireRole(UserRole.ADMIN, UserRole.USER)
@@ -91,6 +94,7 @@ describe("requireRole", () => {
     const { req, res, next } = createMocks({
       userId: "user-123",
       userRole: UserRole.USER,
+      authToken: null,
     })
 
     const middleware = requireRole()

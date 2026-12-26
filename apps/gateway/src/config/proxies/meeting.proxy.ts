@@ -17,7 +17,7 @@ export const meetingProxy = createProxyMiddleware({
   on: {
     proxyReq: (proxyReq, req) => {
       const expressReq = req as Request
-      const token = expressReq.auth!.authToken
+      const token = expressReq.auth?.authToken
 
       if (token) {
         proxyReq.setHeader("Authorization", `Bearer ${token}`)

@@ -4,7 +4,7 @@ import type { Request, Response } from "express"
 import { UserService } from "../services/user.service.ts"
 import { UserRepository } from "../repositories/user.repository.ts"
 
-export async function getUsers(req: Request, res: Response) {
+export async function getUsers(_req: Request, res: Response) {
   const users = await UserService.getAllUsers()
   return res.json(users)
 }
