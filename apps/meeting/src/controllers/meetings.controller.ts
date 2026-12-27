@@ -15,10 +15,10 @@ export async function createMeeting(req: Request, res: Response) {
     })
 
   const { data } = validation
-
-  if (!data.hostId) data.hostId = req.auth!.userId!
-
-  const meeting = await service.createMeeting(data)
+  const meeting = await service.createMeeting({
+    ...data,
+    hostId: req.auth?.userId,
+  })
 
   if (!meeting)
     return res.status(404).json({

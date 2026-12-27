@@ -263,6 +263,21 @@ describe("MeetingRepository", () => {
         "Database error"
       )
     })
+
+    it("should build the correct where condition", async () => {
+      mocks.db.query.meeting.findFirst.mockResolvedValue(undefined)
+
+      await repository.findById("meeting-1")
+
+      const query = mocks.db.query.meeting.findFirst.mock.calls[0]?.[0]
+
+      const eq = vi.fn().mockReturnValue("meeting-condition")
+
+      const condition = query.where({ id: "meeting-1" }, { eq })
+
+      expect(eq).toHaveBeenCalledWith("meeting-1", "meeting-1")
+      expect(condition).toBe("meeting-condition")
+    })
   })
 
   // --------------------------------------------------
@@ -338,6 +353,35 @@ describe("MeetingRepository", () => {
       await expect(repository.findAllForUser("user-1")).rejects.toThrow(
         "Database error"
       )
+    })
+
+    it("should build the participant filtering subquery", async () => {
+      const selectChain = {
+        from: vi.fn(),
+        where: vi.fn(),
+      }
+
+      selectChain.from.mockReturnValue(selectChain)
+      selectChain.where.mockReturnValue("participant-subquery")
+
+      mocks.db.select.mockReturnValue(selectChain)
+
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      await repository.findAllForUser("user-1")
+
+      const query = mocks.db.query.meeting.findMany.mock.calls[0]?.[0]
+
+      const exists = vi.fn().mockReturnValue("exists-condition")
+
+      const condition = query.where({ id: "meeting-1" }, { exists })
+
+      expect(mocks.db.select).toHaveBeenCalledOnce()
+      expect(selectChain.from).toHaveBeenCalledOnce()
+      expect(selectChain.where).toHaveBeenCalledOnce()
+
+      expect(exists).toHaveBeenCalledWith("participant-subquery")
+      expect(condition).toBe("exists-condition")
     })
   })
 
@@ -544,6 +588,23 @@ describe("MeetingRepository", () => {
       await expect(repository.update("meeting-1", updateData)).rejects.toThrow(
         "Transaction failed"
       )
+    })
+
+    it("should build the correct where condition when fetching existing settings", async () => {
+      mocks.updateChain.returning.mockResolvedValueOnce([meetingFixture])
+
+      mocks.tx.query.meetingSetting.findFirst.mockResolvedValue(settingFixture)
+
+      await repository.update("meeting-1", updateData)
+
+      const query = mocks.tx.query.meetingSetting.findFirst.mock.calls[0]?.[0]
+
+      const eq = vi.fn().mockReturnValue("setting-condition")
+
+      const condition = query.where({ meetingId: "meeting-1" }, { eq })
+
+      expect(eq).toHaveBeenCalledWith("meeting-1", "meeting-1")
+      expect(condition).toBe("setting-condition")
     })
   })
 

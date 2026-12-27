@@ -22,8 +22,10 @@ export class MeetingService implements Service {
   async createMeeting(
     data: CreateMeetingInput
   ): Promise<MeetingResponse | null> {
-    if (!data.roomName) data.roomName = this.generateRoomName()
-    return await this.repository.create(data)
+    return await this.repository.create({
+      ...data,
+      roomName: data.roomName || this.generateRoomName(),
+    })
   }
   async getAllMeetingForUser(userId: string): Promise<MeetingResponse[]> {
     return await this.repository.findAllForUser(userId)
