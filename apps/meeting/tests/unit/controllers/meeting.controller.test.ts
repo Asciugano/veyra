@@ -12,14 +12,19 @@ const mocks = vi.hoisted(() => ({
   updateSafeParse: vi.fn(),
 }))
 
-vi.mock("@workspace/types", () => ({
-  createMeetingSchema: {
-    safeParse: mocks.createSafeParse,
-  },
-  updateMeetingSchema: {
-    safeParse: mocks.updateSafeParse,
-  },
-}))
+vi.mock("@workspace/types", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@workspace/types")>()
+
+  return {
+    ...actual,
+    createMeetingSchema: {
+      safeParse: mocks.createSafeParse,
+    },
+    updateMeetingSchema: {
+      safeParse: mocks.updateSafeParse,
+    },
+  }
+})
 
 vi.mock("../../../src/repositories/meeting.repository.ts", () => ({
   MeetingRepository: {},
@@ -45,6 +50,8 @@ import {
   getAllMeetings,
 } from "../../../src/controllers/meetings.controller.ts"
 
+import { UserRole, type AuthContext, type UserRoleType } from "@workspace/types"
+
 function createResponse() {
   const res = {
     status: vi.fn(),
@@ -59,10 +66,32 @@ function createResponse() {
   return res as unknown as Response & typeof res
 }
 
-function createRequest(body = {}, params = {}, auth = { userId: "user-1" }) {
+function authenticatedUser(options?: {
+  userId?: string
+  userRole?: UserRoleType
+  authToken?: string
+}): AuthContext {
   return {
-    body,
-    params,
+    userId: options?.userId ?? "user-1",
+    userRole: options?.userRole ?? UserRole.USER,
+    authToken: options?.authToken ?? "session-token-123",
+  }
+}
+
+function createRequest(
+  options: {
+    body?: unknown
+    params?: Record<string, string>
+    auth?: AuthContext | undefined
+  } = {}
+) {
+  const auth = Object.hasOwn(options, "auth")
+    ? options.auth
+    : authenticatedUser()
+
+  return {
+    body: options.body ?? {},
+    params: options.params ?? {},
     auth,
   } as unknown as Request
 }
@@ -73,24 +102,31 @@ describe("MeetingsController", () => {
   })
 
   describe("createMeeting", () => {
-    it("should return 400 when data is invalid", async () => {
+    it("should return 400 when the request body is invalid", async () => {
+      const issues = [{ message: "Invalid data" }]
+
       mocks.createSafeParse.mockReturnValue({
         success: false,
-        error: {
-          issues: [{ message: "Invalid data" }],
-        },
+        error: { issues },
       })
 
-      const req = createRequest()
+      const req = createRequest({
+        body: { title: "" },
+      })
       const res = createResponse()
 
       await createMeeting(req, res)
 
+      expect(mocks.createSafeParse).toHaveBeenCalledWith({
+        title: "",
+      })
+
       expect(res.status).toHaveBeenCalledWith(400)
       expect(res.json).toHaveBeenCalledWith({
         message: "Invalid data",
-        errors: [{ message: "Invalid data" }],
+        errors: issues,
       })
+
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
@@ -104,57 +140,90 @@ describe("MeetingsController", () => {
         settings: null,
       }
 
+      const user = authenticatedUser({
+        userId: "host-1",
+      })
+
       mocks.createSafeParse.mockReturnValue({
         success: true,
         data,
       })
+
       mocks.create.mockResolvedValue(meeting)
 
-      const req = createRequest()
+      const req = createRequest({
+        body: data,
+        auth: user,
+      })
       const res = createResponse()
 
       await createMeeting(req, res)
 
+      expect(mocks.createSafeParse).toHaveBeenCalledWith(data)
+
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          hostId: "user-1",
+          ...data,
+          hostId: user.userId,
         })
       )
+
       expect(res.status).toHaveBeenCalledWith(201)
       expect(res.json).toHaveBeenCalledWith(meeting)
     })
 
-    it("should preserve the provided hostId", async () => {
+    it("should not allow the client to choose another hostId", async () => {
       const data = {
+        title: "Test meeting",
         hostId: "another-user",
       }
+
+      const user = authenticatedUser({
+        userId: "user-1",
+      })
 
       mocks.createSafeParse.mockReturnValue({
         success: true,
         data,
       })
-      mocks.create.mockResolvedValue({ meeting: { id: "meeting-1" } })
 
-      const req = createRequest()
+      mocks.create.mockResolvedValue({
+        meeting: { id: "meeting-1" },
+        settings: null,
+      })
+
+      const req = createRequest({
+        body: data,
+        auth: user,
+      })
       const res = createResponse()
 
       await createMeeting(req, res)
 
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          hostId: "another-user",
+          title: data.title,
+          hostId: user.userId,
         })
       )
     })
 
-    it("should return 404 when creation fails", async () => {
+    it("should return 404 when the service cannot create the meeting", async () => {
       mocks.createSafeParse.mockReturnValue({
         success: true,
-        data: {},
+        data: {
+          title: "Test meeting",
+        },
       })
+
       mocks.create.mockResolvedValue(null)
 
-      const req = createRequest()
+      const req = createRequest({
+        auth: authenticatedUser(),
+        body: {
+          title: "Test meeting",
+        },
+      })
       const res = createResponse()
 
       await createMeeting(req, res)
@@ -168,17 +237,41 @@ describe("MeetingsController", () => {
 
   describe("getMyMeetings", () => {
     it("should return the authenticated user's meetings", async () => {
-      const meetings = [{ meeting: { id: "meeting-1" } }]
+      const meetings = [
+        { meeting: { id: "meeting-1" } },
+        { meeting: { id: "meeting-2" } },
+      ]
+
+      const user = authenticatedUser({
+        userId: "user-123",
+      })
 
       mocks.getAllMeetingForUser.mockResolvedValue(meetings)
 
-      const req = createRequest()
+      const req = createRequest({
+        auth: user,
+      })
+      const res = createResponse()
+
+      await getMyMeetings(req, res)
+
+      expect(mocks.getAllMeetingForUser).toHaveBeenCalledOnce()
+      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith("user-123")
+      expect(res.json).toHaveBeenCalledWith(meetings)
+    })
+
+    it("should return an empty array when the user has no meetings", async () => {
+      mocks.getAllMeetingForUser.mockResolvedValue([])
+
+      const req = createRequest({
+        auth: authenticatedUser(),
+      })
       const res = createResponse()
 
       await getMyMeetings(req, res)
 
       expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith("user-1")
-      expect(res.json).toHaveBeenCalledWith(meetings)
+      expect(res.json).toHaveBeenCalledWith([])
     })
   })
 
@@ -191,22 +284,33 @@ describe("MeetingsController", () => {
 
       mocks.getMeetingById.mockResolvedValue(meeting)
 
-      const req = createRequest({}, { id: "meeting-1" })
+      const req = createRequest({
+        params: {
+          id: "meeting-1",
+        },
+      })
       const res = createResponse()
 
       await getMeetingById(req as Request<{ id: string }>, res)
 
+      expect(mocks.getMeetingById).toHaveBeenCalledOnce()
       expect(mocks.getMeetingById).toHaveBeenCalledWith("meeting-1")
       expect(res.json).toHaveBeenCalledWith(meeting)
     })
 
-    it("should return 404 when meeting does not exist", async () => {
+    it("should return 404 when the meeting does not exist", async () => {
       mocks.getMeetingById.mockResolvedValue(null)
 
-      const req = createRequest({}, { id: "missing" })
+      const req = createRequest({
+        params: {
+          id: "missing",
+        },
+      })
       const res = createResponse()
 
       await getMeetingById(req as Request<{ id: string }>, res)
+
+      expect(mocks.getMeetingById).toHaveBeenCalledWith("missing")
 
       expect(res.status).toHaveBeenCalledWith(404)
       expect(res.json).toHaveBeenCalledWith({
@@ -216,26 +320,39 @@ describe("MeetingsController", () => {
   })
 
   describe("deleteMeeting", () => {
-    it("should return 204 when meeting is deleted", async () => {
+    it("should return 204 when the meeting is deleted", async () => {
       mocks.deleteMeeting.mockResolvedValue(true)
 
-      const req = createRequest({}, { id: "meeting-1" })
+      const req = createRequest({
+        params: {
+          id: "meeting-1",
+        },
+      })
       const res = createResponse()
 
       await deleteMeeting(req as Request<{ id: string }>, res)
 
+      expect(mocks.deleteMeeting).toHaveBeenCalledOnce()
       expect(mocks.deleteMeeting).toHaveBeenCalledWith("meeting-1")
+
       expect(res.status).toHaveBeenCalledWith(204)
       expect(res.send).toHaveBeenCalledOnce()
+      expect(res.json).not.toHaveBeenCalled()
     })
 
-    it("should return 404 when meeting does not exist", async () => {
+    it("should return 404 when the meeting does not exist", async () => {
       mocks.deleteMeeting.mockResolvedValue(false)
 
-      const req = createRequest({}, { id: "missing" })
+      const req = createRequest({
+        params: {
+          id: "missing",
+        },
+      })
       const res = createResponse()
 
       await deleteMeeting(req as Request<{ id: string }>, res)
+
+      expect(mocks.deleteMeeting).toHaveBeenCalledWith("missing")
 
       expect(res.status).toHaveBeenCalledWith(404)
       expect(res.json).toHaveBeenCalledWith({
@@ -245,25 +362,39 @@ describe("MeetingsController", () => {
   })
 
   describe("updateMeeting", () => {
-    it("should return 400 when data is invalid", async () => {
+    it("should return 400 when the request body is invalid", async () => {
+      const issues = [{ message: "Invalid data" }]
+
       mocks.updateSafeParse.mockReturnValue({
         success: false,
-        error: {
-          issues: [{ message: "Invalid data" }],
-        },
+        error: { issues },
       })
 
-      const req = createRequest({}, { id: "meeting-1" })
+      const data = {
+        title: "",
+      }
+
+      const req = createRequest({
+        params: {
+          id: "meeting-1",
+        },
+        body: data,
+      })
       const res = createResponse()
 
       await updateMeeting(req as Request<{ id: string }>, res)
+
+      expect(mocks.updateSafeParse).toHaveBeenCalledWith(data)
 
       expect(res.status).toHaveBeenCalledWith(400)
       expect(mocks.update).not.toHaveBeenCalled()
     })
 
-    it("should update the meeting", async () => {
-      const data = { title: "Updated meeting" }
+    it("should update the requested meeting", async () => {
+      const data = {
+        title: "Updated meeting",
+      }
+
       const meeting = {
         meeting: { id: "meeting-1" },
         settings: null,
@@ -273,28 +404,46 @@ describe("MeetingsController", () => {
         success: true,
         data,
       })
+
       mocks.update.mockResolvedValue(meeting)
 
-      const req = createRequest({}, { id: "meeting-1" })
+      const req = createRequest({
+        params: {
+          id: "meeting-1",
+        },
+        body: data,
+      })
       const res = createResponse()
 
       await updateMeeting(req as Request<{ id: string }>, res)
 
+      expect(mocks.updateSafeParse).toHaveBeenCalledWith(data)
+
+      expect(mocks.update).toHaveBeenCalledOnce()
       expect(mocks.update).toHaveBeenCalledWith("meeting-1", data)
+
       expect(res.json).toHaveBeenCalledWith(meeting)
     })
 
-    it("should return 404 when meeting does not exist", async () => {
+    it("should return 404 when the meeting does not exist", async () => {
       mocks.updateSafeParse.mockReturnValue({
         success: true,
         data: {},
       })
+
       mocks.update.mockResolvedValue(null)
 
-      const req = createRequest({}, { id: "missing" })
+      const req = createRequest({
+        params: {
+          id: "missing",
+        },
+        body: {},
+      })
       const res = createResponse()
 
       await updateMeeting(req as Request<{ id: string }>, res)
+
+      expect(mocks.update).toHaveBeenCalledWith("missing", {})
 
       expect(res.status).toHaveBeenCalledWith(404)
       expect(res.json).toHaveBeenCalledWith({
@@ -305,9 +454,28 @@ describe("MeetingsController", () => {
 
   describe("getAllMeetings", () => {
     it("should return all meetings", async () => {
-      const meetings = [{ id: "meeting-1" }]
+      const meetings = [
+        { meeting: { id: "meeting-1" } },
+        { meeting: { id: "meeting-2" } },
+      ]
 
       mocks.getAllMeetings.mockResolvedValue(meetings)
+
+      const req = createRequest({
+        auth: authenticatedUser({
+          userRole: UserRole.ADMIN,
+        }),
+      })
+      const res = createResponse()
+
+      await getAllMeetings(req, res)
+
+      expect(mocks.getAllMeetings).toHaveBeenCalledOnce()
+      expect(res.json).toHaveBeenCalledWith(meetings)
+    })
+
+    it("should return an empty array when there are no meetings", async () => {
+      mocks.getAllMeetings.mockResolvedValue([])
 
       const req = createRequest()
       const res = createResponse()
@@ -315,7 +483,7 @@ describe("MeetingsController", () => {
       await getAllMeetings(req, res)
 
       expect(mocks.getAllMeetings).toHaveBeenCalledOnce()
-      expect(res.json).toHaveBeenCalledWith(meetings)
+      expect(res.json).toHaveBeenCalledWith([])
     })
   })
 })

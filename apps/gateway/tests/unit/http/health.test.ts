@@ -1,37 +1,16 @@
-import { beforeAll, describe, expect, it, vi } from "vitest"
-import { createTestRequest } from "../../../../../packages/tests/src/helpers/index.js"
-import { type Express } from "express"
-
-vi.mock("../../../src/lib/auth", () => ({
-  auth: {},
-}))
-
-vi.mock("better-auth/node", () => ({
-  toNodeHandler: () => vi.fn(),
-}))
-
-import { app } from "../../../src/app.js"
+import request from "supertest"
+import { describe, expect, it } from "vitest"
+import { app } from "../../../src/app.ts"
 
 describe("GET /api/health", () => {
-  it("returns 200", async () => {
-    const response = await createTestRequest(app).get("/api/health")
+  it("should return 200 and health information", async () => {
+    const response = await request(app).get("/api/health")
 
     expect(response.status).toBe(200)
-  })
+    expect(response.body.status).toBe("OK")
+    expect(response.body.uptime).toEqual(expect.any(Number))
+    expect(response.body.timestamp).toBeDefined()
 
-  it("returns the expected response", async () => {
-    const response = await createTestRequest(app).get("/api/health")
-
-    expect(response.body).toEqual({
-      status: "OK",
-      uptime: expect.any(Number),
-      timestamp: expect.any(String),
-    })
-  })
-
-  it("returns a valid timestamp", async () => {
-    const response = await createTestRequest(app).get("/api/health")
-
-    expect(Date.parse(response.body.timestamp)).not.toBeNaN()
+    expect(Number.isNaN(Date.parse(response.body.timestamp))).toBe(false)
   })
 })

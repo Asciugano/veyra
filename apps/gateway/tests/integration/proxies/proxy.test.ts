@@ -1,189 +1,268 @@
-import express from "express"
-import type { Request } from "express"
+import express, { type Request, type Response } from "express"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import request from "supertest"
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest"
-
-interface ProxyRequest extends Request {
-  auth?: {
-    authToken: string
-  }
-}
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 interface ReceivedRequest {
   method: string
   url: string
   authorization?: string | undefined
+  cookie?: string | undefined
+  body: string
+}
+
+let authServer: Server
+let meetingServer: Server
+
+let gateway: express.Express
+
+const authRequests: ReceivedRequest[] = []
+const meetingRequests: ReceivedRequest[] = []
+
+const originalAuthUrl = process.env["AUTH_SERVICE_URL"]
+const originalMeetingUrl = process.env["MEETING_SERVICE_URL"]
+
+function createBackendServer(requests: ReceivedRequest[]): Server {
+  return createServer(async (req, res) => {
+    const chunks: Buffer[] = []
+
+    for await (const chunk of req) {
+      chunks.push(Buffer.from(chunk))
+    }
+
+    requests.push({
+      method: req.method ?? "",
+      url: req.url ?? "",
+      ...(req.headers["authorization"] !== undefined && {
+        authorization: req.headers["authorization"].toString(),
+      }),
+      ...(req.headers["cookie"] !== undefined && {
+        cookie: req.headers["cookie"].toString(),
+      }),
+      body: Buffer.concat(chunks).toString(),
+    })
+
+    res.setHeader("Content-Type", "application/json")
+    res.setHeader("Set-Cookie", "backend-session=valid; Path=/")
+    res.end(JSON.stringify({ status: "OK" }))
+  })
+}
+
+async function startServer(server: Server): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject)
+    server.listen(0, "127.0.0.1", resolve)
+  })
+
+  return (server.address() as AddressInfo).port
+}
+
+async function closeServer(server: Server): Promise<void> {
+  if (!server.listening) return
+
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => {
+      if (error) reject(error)
+      else resolve()
+    })
+  })
 }
 
 describe("Gateway proxies", () => {
-  let targetServer: Server
-  let targetUrl: string
-  let receivedRequests: ReceivedRequest[] = []
-
-  let meetingApp: express.Express
-  let usersApp: express.Express
-  let authApp: express.Express
-
-  const AUTH_TOKEN = "test-jwt-token"
-
   beforeAll(async () => {
-    targetServer = createServer((req, res) => {
-      receivedRequests.push({
-        method: req.method ?? "",
-        url: req.url ?? "",
-        authorization: req.headers.authorization,
-      })
+    authServer = createBackendServer(authRequests)
+    meetingServer = createBackendServer(meetingRequests)
 
-      res.writeHead(200, {
-        "Content-Type": "application/json",
-      })
+    const authPort = await startServer(authServer)
+    const meetingPort = await startServer(meetingServer)
 
-      res.end(JSON.stringify({ success: true }))
-    })
+    process.env["AUTH_SERVICE_URL"] = `http://127.0.0.1:${authPort}`
 
-    await new Promise<void>((resolve) => {
-      targetServer.listen(0, "127.0.0.1", resolve)
-    })
+    process.env["MEETING_SERVICE_URL"] = `http://127.0.0.1:${meetingPort}`
 
-    const address = targetServer.address() as AddressInfo
-    targetUrl = `http://127.0.0.1:${address.port}`
+    // I proxy leggono le variabili d'ambiente durante l'import.
+    const { authProxy } =
+      await import("../../../src/config/proxies/auth.proxy.ts")
 
-    process.env["AUTH_SERVICE_URL"] = targetUrl
-    process.env["MEETING_SERVICE_URL"] = targetUrl
+    const { usersProxy } =
+      await import("../../../src/config/proxies/user.proxy.ts")
 
-    vi.resetModules()
+    const { meetingProxy } =
+      await import("../../../src/config/proxies/meeting.proxy.ts")
 
-    const [{ meetingProxy }, { usersProxy }, { authProxy }] = await Promise.all(
-      [
-        import("../../../src/config/proxies/meeting.proxy.ts"),
-        import("../../../src/config/proxies/user.proxy.ts"),
-        import("../../../src/config/proxies/auth.proxy.ts"),
-      ]
+    gateway = express()
+
+    gateway.use("/api/auth", authProxy)
+
+    gateway.use(
+      "/api/users",
+      (req: Request, _res: Response, next) => {
+        if (req.headers["x-test-auth"] === "true") {
+          req.auth = {
+            userId: "user-1",
+            userRole: "USER",
+            authToken: "test-jwt-token",
+          }
+        }
+
+        next()
+      },
+      usersProxy
     )
 
-    meetingApp = express()
-    usersApp = express()
-    authApp = express()
+    gateway.use(
+      "/api/meetings",
+      (req: Request, _res: Response, next) => {
+        if (req.headers["x-test-auth"] === "true") {
+          req.auth = {
+            userId: "user-1",
+            userRole: "USER",
+            authToken: "test-jwt-token",
+          }
+        }
 
-    // Meeting proxy
-    meetingApp.use((req, _res, next) => {
-      ;(req as ProxyRequest).auth = {
-        authToken: AUTH_TOKEN,
-      }
-      next()
-    })
-
-    meetingApp.use("/api/meetings", meetingProxy)
-
-    // Users proxy
-    usersApp.use((req, _res, next) => {
-      ;(req as ProxyRequest).auth = {
-        authToken: AUTH_TOKEN,
-      }
-      next()
-    })
-
-    usersApp.use("/api/users", usersProxy)
-
-    // Auth proxy
-    authApp.use("/api/auth", authProxy)
-  })
-
-  beforeEach(() => {
-    receivedRequests = []
+        next()
+      },
+      meetingProxy
+    )
   })
 
   afterAll(async () => {
-    await new Promise<void>((resolve, reject) => {
-      targetServer.close((error) => {
-        if (error) reject(error)
-        else resolve()
-      })
-    })
+    await Promise.all([closeServer(authServer), closeServer(meetingServer)])
+
+    if (originalAuthUrl === undefined) {
+      delete process.env["AUTH_SERVICE_URL"]
+    } else {
+      process.env["AUTH_SERVICE_URL"] = originalAuthUrl
+    }
+
+    if (originalMeetingUrl === undefined) {
+      delete process.env["MEETING_SERVICE_URL"]
+    } else {
+      process.env["MEETING_SERVICE_URL"] = originalMeetingUrl
+    }
   })
 
-  describe("meetingProxy", () => {
-    it("should forward requests to the meetings service", async () => {
-      const response = await request(meetingApp)
-        .get("/api/meetings/123")
-        .expect(200)
+  beforeEach(() => {
+    authRequests.length = 0
+    meetingRequests.length = 0
+  })
 
-      expect(response.body).toEqual({ success: true })
+  describe("authProxy", () => {
+    it("should forward authentication requests", async () => {
+      const response = await request(gateway)
+        .post("/api/auth/sign-up/email")
+        .send({
+          email: "test@example.com",
+          password: "password",
+        })
 
-      expect(receivedRequests).toHaveLength(1)
+      expect(response.status).toBe(200)
 
-      expect(receivedRequests[0]).toMatchObject({
-        method: "GET",
-        url: "/api/meetings/123",
+      expect(authRequests[0]).toMatchObject({
+        method: "POST",
+        url: "/api/auth/sign-up/email",
+      })
+
+      expect(JSON.parse(authRequests[0]!.body)).toEqual({
+        email: "test@example.com",
+        password: "password",
       })
     })
 
-    it("should forward the Authorization bearer token", async () => {
-      await request(meetingApp).get("/api/meetings").expect(200)
+    it("should forward cookies and response headers", async () => {
+      const response = await request(gateway)
+        .post("/api/auth/sign-in/email")
+        .set("Cookie", "session=existing")
+        .send({ email: "test@example.com" })
 
-      expect(receivedRequests[0]?.authorization).toBe(`Bearer ${AUTH_TOKEN}`)
+      expect(response.status).toBe(200)
+
+      expect(authRequests[0]!.cookie).toBe("session=existing")
+
+      expect(response.headers["set-cookie"]).toContain(
+        "backend-session=valid; Path=/"
+      )
     })
 
-    it("should preserve the HTTP method", async () => {
-      await request(meetingApp).delete("/api/meetings/123").expect(200)
+    it("should preserve HTTP methods", async () => {
+      const response = await request(gateway).get("/api/auth/session")
 
-      expect(receivedRequests[0]?.method).toBe("DELETE")
+      expect(response.status).toBe(200)
+      expect(authRequests[0]!.method).toBe("GET")
+      expect(authRequests[0]!.url).toBe("/api/auth/session")
     })
   })
 
   describe("usersProxy", () => {
-    it("should forward requests to the auth service users endpoint", async () => {
-      await request(usersApp).get("/api/users/123").expect(200)
+    it("should forward requests with Bearer token", async () => {
+      const response = await request(gateway)
+        .get("/api/users/me")
+        .set("x-test-auth", "true")
 
-      expect(receivedRequests[0]).toMatchObject({
-        method: "GET",
-        url: "/api/users/123",
-      })
+      expect(response.status).toBe(200)
+      expect(authRequests[0]!.url).toBe("/api/users/me")
+      expect(authRequests[0]!.authorization).toBe("Bearer test-jwt-token")
     })
 
-    it("should forward the Authorization bearer token", async () => {
-      await request(usersApp).get("/api/users").expect(200)
+    it("should forward requests without Authorization when no token exists", async () => {
+      const response = await request(gateway).get("/api/users/me")
 
-      expect(receivedRequests[0]?.authorization).toBe(`Bearer ${AUTH_TOKEN}`)
-    })
-
-    it("should preserve the HTTP method", async () => {
-      await request(usersApp).delete("/api/users/123").expect(200)
-
-      expect(receivedRequests[0]?.method).toBe("DELETE")
+      expect(response.status).toBe(200)
+      expect(authRequests[0]!.url).toBe("/api/users/me")
+      expect(authRequests[0]!.authorization).toBeUndefined()
     })
   })
 
-  describe("authProxy", () => {
-    it("should forward requests to the auth service", async () => {
-      await request(authApp).post("/api/auth/sign-in/email").expect(200)
+  describe("meetingProxy", () => {
+    it("should forward requests with Bearer token", async () => {
+      const response = await request(gateway)
+        .get("/api/meetings")
+        .set("x-test-auth", "true")
 
-      expect(receivedRequests[0]).toMatchObject({
-        method: "POST",
-        url: "/api/auth/sign-in/email",
+      expect(response.status).toBe(200)
+
+      expect(meetingRequests[0]!.url).toMatch(/^\/api\/meetings\/?$/)
+
+      expect(meetingRequests[0]!.authorization).toBe("Bearer test-jwt-token")
+    })
+
+    it("should forward requests without Authorization when no token exists", async () => {
+      const response = await request(gateway).get("/api/meetings")
+
+      expect(response.status).toBe(200)
+
+      expect(meetingRequests[0]!.url).toMatch(/^\/api\/meetings\/?$/)
+
+      expect(meetingRequests[0]!.authorization).toBeUndefined()
+    })
+
+    it("should preserve POST body", async () => {
+      const response = await request(gateway)
+        .post("/api/meetings")
+        .set("x-test-auth", "true")
+        .send({ title: "Test meeting" })
+
+      expect(response.status).toBe(200)
+
+      expect(meetingRequests[0]!.method).toBe("POST")
+
+      expect(JSON.parse(meetingRequests[0]!.body)).toEqual({
+        title: "Test meeting",
       })
     })
 
-    it("should not inject an Authorization token", async () => {
-      await request(authApp).get("/api/auth/session").expect(200)
+    it("should preserve PATCH requests", async () => {
+      const response = await request(gateway)
+        .patch("/api/meetings/meeting-1")
+        .set("x-test-auth", "true")
+        .send({ title: "Updated meeting" })
 
-      expect(receivedRequests[0]?.authorization).toBeUndefined()
-    })
+      expect(response.status).toBe(200)
 
-    it("should preserve the HTTP method", async () => {
-      await request(authApp).post("/api/auth/sign-out").expect(200)
-
-      expect(receivedRequests[0]?.method).toBe("POST")
+      expect(meetingRequests[0]!.method).toBe("PATCH")
+      expect(meetingRequests[0]!.url).toBe("/api/meetings/meeting-1")
     })
   })
 })

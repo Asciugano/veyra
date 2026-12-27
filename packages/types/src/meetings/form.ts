@@ -115,9 +115,8 @@ export const updateMeetingSchema = z
     maxParticipants: z
       .number()
       .min(2, "A meeting must accept at least 2 people")
-      .optional()
-      .default(100),
-
+      .default(100)
+      .optional(),
     setting: updateMeetingSettingSchema.optional(),
   })
   .strict()

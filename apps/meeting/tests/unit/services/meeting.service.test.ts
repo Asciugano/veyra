@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import type {
   CreateMeetingInput,
+  Meeting,
   MeetingResponse,
   UpdateMeetingInput,
 } from "@workspace/types"
@@ -24,11 +25,10 @@ describe("MeetingService", () => {
   })
 
   describe("createMeeting", () => {
-    it("should create a meeting with a generated roomName", async () => {
+    it("should create a meeting with a generated UUIDv7 roomName", async () => {
       const data = {
         hostId: "user-1",
-        roomName: undefined,
-      } as unknown as CreateMeetingInput
+      } as CreateMeetingInput
 
       const response = {
         meeting: {
@@ -43,13 +43,51 @@ describe("MeetingService", () => {
       const result = await service.createMeeting(data)
 
       expect(repository.create).toHaveBeenCalledOnce()
+
       expect(repository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           hostId: "user-1",
+          roomName: expect.stringMatching(
+            /^veyra-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          ),
+        })
+      )
+
+      expect(result).toBe(response)
+    })
+
+    it("should generate a roomName when roomName is undefined", async () => {
+      const data = {
+        hostId: "user-1",
+        roomName: undefined,
+      } as unknown as CreateMeetingInput
+
+      vi.mocked(repository.create).mockResolvedValue(null)
+
+      await service.createMeeting(data)
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
           roomName: expect.stringMatching(/^veyra-/),
         })
       )
-      expect(result).toBe(response)
+    })
+
+    it("should generate a roomName when roomName is empty", async () => {
+      const data = {
+        hostId: "user-1",
+        roomName: "",
+      } as unknown as CreateMeetingInput
+
+      vi.mocked(repository.create).mockResolvedValue(null)
+
+      await service.createMeeting(data)
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roomName: expect.stringMatching(/^veyra-/),
+        })
+      )
     })
 
     it("should preserve the provided roomName", async () => {
@@ -69,16 +107,65 @@ describe("MeetingService", () => {
       )
     })
 
+    it("should not mutate the original input data", async () => {
+      const data = {
+        hostId: "user-1",
+        roomName: undefined,
+      } as unknown as CreateMeetingInput
+
+      const originalData = { ...data }
+
+      vi.mocked(repository.create).mockResolvedValue(null)
+
+      await service.createMeeting(data)
+
+      expect(data).toEqual(originalData)
+    })
+
+    it("should pass a new object to the repository", async () => {
+      const data = {
+        hostId: "user-1",
+      } as CreateMeetingInput
+
+      vi.mocked(repository.create).mockResolvedValue(null)
+
+      await service.createMeeting(data)
+
+      expect(repository.create).toHaveBeenCalledOnce()
+
+      const repositoryData = vi.mocked(repository.create).mock.calls[0]?.[0]
+
+      expect(repositoryData).not.toBe(data)
+      expect(repositoryData).toEqual(
+        expect.objectContaining({
+          hostId: "user-1",
+          roomName: expect.stringMatching(/^veyra-/),
+        })
+      )
+    })
+
     it("should return null when repository creation fails", async () => {
       const data = {
         hostId: "user-1",
-      } as unknown as CreateMeetingInput
+      } as CreateMeetingInput
 
       vi.mocked(repository.create).mockResolvedValue(null)
 
       const result = await service.createMeeting(data)
 
       expect(result).toBeNull()
+    })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.create).mockRejectedValue(error)
+
+      await expect(
+        service.createMeeting({
+          hostId: "user-1",
+        } as CreateMeetingInput)
+      ).rejects.toThrow(error)
     })
   })
 
@@ -92,14 +179,33 @@ describe("MeetingService", () => {
 
       const result = await service.getAllMeetingForUser("user-1")
 
+      expect(repository.findAllForUser).toHaveBeenCalledOnce()
       expect(repository.findAllForUser).toHaveBeenCalledWith("user-1")
       expect(result).toBe(meetings)
+    })
+
+    it("should return an empty array when the user has no meetings", async () => {
+      vi.mocked(repository.findAllForUser).mockResolvedValue([])
+
+      const result = await service.getAllMeetingForUser("user-1")
+
+      expect(result).toEqual([])
+    })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.findAllForUser).mockRejectedValue(error)
+
+      await expect(service.getAllMeetingForUser("user-1")).rejects.toThrow(
+        error
+      )
     })
   })
 
   describe("getAllMeetings", () => {
     it("should return all meetings", async () => {
-      const meetings = [{ id: "meeting-1" }] as never
+      const meetings = [{ id: "meeting-1" }] as unknown as Meeting[]
 
       vi.mocked(repository.findAll).mockResolvedValue(meetings)
 
@@ -107,6 +213,22 @@ describe("MeetingService", () => {
 
       expect(repository.findAll).toHaveBeenCalledOnce()
       expect(result).toBe(meetings)
+    })
+
+    it("should return an empty array when no meetings exist", async () => {
+      vi.mocked(repository.findAll).mockResolvedValue([])
+
+      const result = await service.getAllMeetings()
+
+      expect(result).toEqual([])
+    })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.findAll).mockRejectedValue(error)
+
+      await expect(service.getAllMeetings()).rejects.toThrow(error)
     })
   })
 
@@ -121,6 +243,7 @@ describe("MeetingService", () => {
 
       const result = await service.getMeetingById("meeting-1")
 
+      expect(repository.findById).toHaveBeenCalledOnce()
       expect(repository.findById).toHaveBeenCalledWith("meeting-1")
       expect(result).toBe(meeting)
     })
@@ -131,6 +254,14 @@ describe("MeetingService", () => {
       const result = await service.getMeetingById("missing")
 
       expect(result).toBeNull()
+    })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.findById).mockRejectedValue(error)
+
+      await expect(service.getMeetingById("meeting-1")).rejects.toThrow(error)
     })
   })
 
@@ -149,6 +280,7 @@ describe("MeetingService", () => {
 
       const result = await service.updateMeeting("meeting-1", data)
 
+      expect(repository.update).toHaveBeenCalledOnce()
       expect(repository.update).toHaveBeenCalledWith("meeting-1", data)
       expect(result).toBe(meeting)
     })
@@ -162,6 +294,18 @@ describe("MeetingService", () => {
 
       expect(result).toBeNull()
     })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.update).mockRejectedValue(error)
+
+      await expect(
+        service.updateMeeting("meeting-1", {
+          title: "Updated meeting",
+        })
+      ).rejects.toThrow(error)
+    })
   })
 
   describe("deleteMeeting", () => {
@@ -170,6 +314,7 @@ describe("MeetingService", () => {
 
       const result = await service.deleteMeeting("meeting-1")
 
+      expect(repository.delete).toHaveBeenCalledOnce()
       expect(repository.delete).toHaveBeenCalledWith("meeting-1")
       expect(result).toBe(true)
     })
@@ -180,6 +325,14 @@ describe("MeetingService", () => {
       const result = await service.deleteMeeting("missing")
 
       expect(result).toBe(false)
+    })
+
+    it("should propagate repository errors", async () => {
+      const error = new Error("Database error")
+
+      vi.mocked(repository.delete).mockRejectedValue(error)
+
+      await expect(service.deleteMeeting("meeting-1")).rejects.toThrow(error)
     })
   })
 })
