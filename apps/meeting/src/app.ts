@@ -4,6 +4,7 @@ import cors from "cors"
 import { getAllowedOrigins } from "./config/cors.ts"
 import { ErrorHandler } from "./middlewares/error-handler.ts"
 import MeetingRoutes from "./routes/meetings.routes.ts"
+import { invitationRoutes } from "./routes/invitation.route.ts"
 
 const app: Express = express()
 
@@ -30,6 +31,7 @@ app.get("/api/health", (_req, res) => {
 })
 
 app.use("/api/meetings", MeetingRoutes)
+app.use("/api/invitations", invitationRoutes)
 
 app.use(ErrorHandler)
 

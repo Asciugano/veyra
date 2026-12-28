@@ -5,10 +5,10 @@ import { meetingSetting } from "./settings.schema.ts"
 import { meetingInvitation } from "./invitation.schema.ts"
 import { meetingRecording } from "./recording.schema.ts"
 
-export const mettingRelations = relations(meeting, ({ many, one }) => ({
+export const meetingRelations = relations(meeting, ({ many, one }) => ({
   partecipants: many(meetingPartecipant),
   invitations: many(meetingInvitation),
-  recording: many(meetingRecording),
+  recording: one(meetingRecording),
   setting: one(meetingSetting),
 }))
 

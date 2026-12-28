@@ -9,6 +9,7 @@ import {
 import { requiredAuth, requireRole } from "../middlewares/auth.middleware.ts"
 import { UserRole } from "@workspace/types"
 import PartecipantsRoutes from "./partecipants.route.ts"
+import { meetingInvitationRoutes } from "./invitation.route.ts"
 
 const router: Router = Router()
 
@@ -22,5 +23,6 @@ router.patch("/:id", requiredAuth, updateMeeting)
 router.delete("/:id", requiredAuth, deleteMeeting)
 
 router.use("/:meetingId/partecipants", PartecipantsRoutes)
+router.use("/:meetingId/invitation", meetingInvitationRoutes)
 
 export default router
