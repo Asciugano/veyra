@@ -138,6 +138,30 @@ const updateData = {
   title: "Updated Meeting",
 } as Parameters<Repository["update"]>[1]
 
+function mockSelectQueries(total = 1, countResult?: { total: number }[]) {
+  const participantQuery = {
+    from: vi.fn(),
+    where: vi.fn(),
+  }
+
+  participantQuery.from.mockReturnValue(participantQuery)
+  participantQuery.where.mockReturnValue("participant-subquery")
+
+  const countQuery = {
+    from: vi.fn(),
+    where: vi.fn(),
+  }
+
+  countQuery.from.mockReturnValue(countQuery)
+  countQuery.where.mockResolvedValue(countResult ?? [{ total }])
+
+  mocks.db.select
+    .mockReturnValueOnce(participantQuery)
+    .mockReturnValueOnce(countQuery)
+
+  return { participantQuery, countQuery }
+}
+
 describe("MeetingRepository", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -285,7 +309,9 @@ describe("MeetingRepository", () => {
   // --------------------------------------------------
 
   describe("findAllForUser", () => {
-    it("should return meetings belonging to a participant", async () => {
+    it("should return paginated meetings belonging to a participant", async () => {
+      mockSelectQueries(1)
+
       mocks.db.query.meeting.findMany.mockResolvedValue([
         {
           ...meetingFixture,
@@ -295,30 +321,49 @@ describe("MeetingRepository", () => {
 
       const result = await repository.findAllForUser("user-1")
 
-      expect(result).toEqual([
-        {
-          meeting: meetingFixture,
-          settings: {
-            ...settingFixtureResult,
-            createdAt: settingFixture.createdAt,
-            updatedAt: settingFixture.updatedAt,
-            passwordProtected: false,
+      expect(result).toEqual({
+        data: [
+          {
+            meeting: meetingFixture,
+            settings: settingFixtureResult,
           },
+        ],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 1,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
         },
-      ])
+      })
 
       expect(mocks.db.query.meeting.findMany).toHaveBeenCalledOnce()
     })
 
-    it("should return an empty array when the user has no meetings", async () => {
+    it("should return an empty paginated result when the user has no meetings", async () => {
+      mockSelectQueries(0)
+
       mocks.db.query.meeting.findMany.mockResolvedValue([])
 
       const result = await repository.findAllForUser("user-1")
 
-      expect(result).toEqual([])
+      expect(result).toEqual({
+        data: [],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      })
     })
 
     it("should map password protection correctly", async () => {
+      mockSelectQueries(1)
+
       mocks.db.query.meeting.findMany.mockResolvedValue([
         {
           ...meetingFixture,
@@ -328,11 +373,13 @@ describe("MeetingRepository", () => {
 
       const result = await repository.findAllForUser("user-1")
 
-      expect(result[0]?.settings?.passwordProtected).toBe(true)
-      expect(result[0]?.settings).not.toHaveProperty("passwordProtection")
+      expect(result.data[0]?.settings?.passwordProtected).toBe(true)
+      expect(result.data[0]?.settings).not.toHaveProperty("passwordProtection")
     })
 
     it("should return null settings when a meeting has no settings", async () => {
+      mockSelectQueries(1)
+
       mocks.db.query.meeting.findMany.mockResolvedValue([
         {
           ...meetingFixture,
@@ -342,10 +389,43 @@ describe("MeetingRepository", () => {
 
       const result = await repository.findAllForUser("user-1")
 
-      expect(result[0]?.settings).toBeNull()
+      expect(result.data[0]?.settings).toBeNull()
+    })
+
+    it("should apply pagination and sorting parameters", async () => {
+      mockSelectQueries(12)
+
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      const query = {
+        page: 2,
+        limit: 5,
+        sortBy: "createdAt",
+        sortOrder: "asc",
+      } as const
+
+      const result = await repository.findAllForUser("user-1", query)
+
+      expect(mocks.db.query.meeting.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 5,
+          offset: 5,
+        })
+      )
+
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 5,
+        total: 12,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPreviousPage: true,
+      })
     })
 
     it("should propagate database errors", async () => {
+      mockSelectQueries(1)
+
       mocks.db.query.meeting.findMany.mockRejectedValue(
         new Error("Database error")
       )
@@ -356,32 +436,70 @@ describe("MeetingRepository", () => {
     })
 
     it("should build the participant filtering subquery", async () => {
-      const selectChain = {
-        from: vi.fn(),
-        where: vi.fn(),
-      }
-
-      selectChain.from.mockReturnValue(selectChain)
-      selectChain.where.mockReturnValue("participant-subquery")
-
-      mocks.db.select.mockReturnValue(selectChain)
+      const { participantQuery } = mockSelectQueries(0)
 
       mocks.db.query.meeting.findMany.mockResolvedValue([])
 
       await repository.findAllForUser("user-1")
 
-      const query = mocks.db.query.meeting.findMany.mock.calls[0]?.[0]
+      expect(mocks.db.select).toHaveBeenCalledTimes(2)
 
-      const exists = vi.fn().mockReturnValue("exists-condition")
+      expect(participantQuery.from).toHaveBeenCalledOnce()
+      expect(participantQuery.where).toHaveBeenCalledOnce()
 
-      const condition = query.where({ id: "meeting-1" }, { exists })
+      expect(mocks.db.query.meeting.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.anything(),
+        })
+      )
+    })
 
-      expect(mocks.db.select).toHaveBeenCalledOnce()
-      expect(selectChain.from).toHaveBeenCalledOnce()
-      expect(selectChain.where).toHaveBeenCalledOnce()
+    it("should apply all filters and descending sorting", async () => {
+      mockSelectQueries(20)
 
-      expect(exists).toHaveBeenCalledWith("participant-subquery")
-      expect(condition).toBe("exists-condition")
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      const query = {
+        page: 1,
+        limit: 5,
+        search: "Test",
+        status: "SCHEDULED",
+        sortBy: "updatedAt",
+        sortOrder: "desc",
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-31T23:59:59.999Z"),
+        scheduledAt: new Date("2026-12-25T10:00:00.000Z"),
+      } as const
+
+      const result = await repository.findAllForUser("user-1", query)
+
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 5,
+        total: 20,
+        totalPages: 4,
+        hasNextPage: true,
+        hasPreviousPage: false,
+      })
+
+      expect(mocks.db.query.meeting.findMany).toHaveBeenCalledOnce()
+    })
+
+    it("should default total to zero when count query returns no results", async () => {
+      mockSelectQueries(0, [])
+
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      const result = await repository.findAllForUser("user-1")
+
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      })
     })
   })
 

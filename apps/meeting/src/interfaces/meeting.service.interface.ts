@@ -3,11 +3,16 @@ import type {
   MeetingResponse,
   UpdateMeetingInput,
   Meeting,
+  GetMeetingsQuery,
+  MeetingsResponse,
 } from "@workspace/types"
 
 export interface MeetingService {
   createMeeting(data: CreateMeetingInput): Promise<MeetingResponse | null>
-  getAllMeetingForUser(userId: string): Promise<MeetingResponse[]>
+  getAllMeetingForUser(
+    userId: string,
+    query: GetMeetingsQuery
+  ): Promise<MeetingsResponse>
   getAllMeetings(): Promise<Meeting[]>
   getMeetingById(meetingId: string): Promise<MeetingResponse | null>
   updateMeeting(

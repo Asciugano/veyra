@@ -1,7 +1,9 @@
 import type {
   CreateMeetingInput,
+  GetMeetingsQuery,
   Meeting,
   MeetingResponse,
+  MeetingsResponse,
   UpdateMeetingInput,
 } from "@workspace/types"
 import type { MeetingRepository } from "../interfaces/meeting.repository.interface.ts"
@@ -27,8 +29,11 @@ export class MeetingService implements Service {
       roomName: data.roomName || this.generateRoomName(),
     })
   }
-  async getAllMeetingForUser(userId: string): Promise<MeetingResponse[]> {
-    return await this.repository.findAllForUser(userId)
+  async getAllMeetingForUser(
+    userId: string,
+    query?: GetMeetingsQuery
+  ): Promise<MeetingsResponse> {
+    return await this.repository.findAllForUser(userId, query)
   }
   async getAllMeetings(): Promise<Meeting[]> {
     return await this.repository.findAll()

@@ -1,7 +1,11 @@
 import type { Request, Response } from "express"
 import { MeetingRepository } from "../repositories/meeting.repository.ts"
 import { MeetingService } from "../services/meeting.service.ts"
-import { createMeetingSchema, updateMeetingSchema } from "@workspace/types"
+import {
+  createMeetingSchema,
+  getMeetingsQuerySchema,
+  updateMeetingSchema,
+} from "@workspace/types"
 
 const service = new MeetingService(MeetingRepository)
 
@@ -30,8 +34,15 @@ export async function createMeeting(req: Request, res: Response) {
 
 export async function getMyMeetings(req: Request, res: Response) {
   const { userId } = req.auth!
+  const validation = getMeetingsQuerySchema.safeParse(req.query)
 
-  const meetings = await service.getAllMeetingForUser(userId!)
+  if (!validation.success)
+    return res.status(400).json({
+      message: "Invalid query params",
+      errors: validation.error.issues,
+    })
+
+  const meetings = await service.getAllMeetingForUser(userId!, validation.data)
 
   return res.json(meetings)
 }

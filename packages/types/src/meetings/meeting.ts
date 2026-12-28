@@ -37,3 +37,17 @@ export type MeetingResponse = {
   meeting: Meeting
   settings: MeetingSettingResponse | null
 }
+
+export type MeetingsResponse = {
+  data: MeetingResponse[]
+  pagination: MeetingPagination
+}
+
+export type MeetingPagination = {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  hasNextPage: boolean
+  hasPreviousPage: boolean
+}

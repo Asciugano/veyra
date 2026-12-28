@@ -1,13 +1,18 @@
-import type {
-  CreateMeetingInput,
-  MeetingResponse,
-  UpdateMeetingInput,
-  Meeting,
+import {
+  type CreateMeetingInput,
+  type MeetingResponse,
+  type UpdateMeetingInput,
+  type Meeting,
+  type GetMeetingsQuery,
+  type MeetingsResponse,
 } from "@workspace/types"
 
 export interface MeetingRepository {
   create(data: CreateMeetingInput): Promise<MeetingResponse | null>
-  findAllForUser(userId: string): Promise<MeetingResponse[]>
+  findAllForUser(
+    userId: string,
+    query?: GetMeetingsQuery
+  ): Promise<MeetingsResponse>
   findAll(): Promise<Meeting[]>
   findById(meetingId: string): Promise<MeetingResponse | null>
   update(

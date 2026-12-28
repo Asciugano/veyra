@@ -82,6 +82,7 @@ function createRequest(
   options: {
     body?: unknown
     params?: Record<string, string>
+    query?: Record<string, unknown>
     auth?: AuthContext | undefined
   } = {}
 ) {
@@ -92,6 +93,7 @@ function createRequest(
   return {
     body: options.body ?? {},
     params: options.params ?? {},
+    query: options.query ?? {},
     auth,
   } as unknown as Request
 }
@@ -236,42 +238,109 @@ describe("MeetingsController", () => {
   })
 
   describe("getMyMeetings", () => {
-    it("should return the authenticated user's meetings", async () => {
-      const meetings = [
-        { meeting: { id: "meeting-1" } },
-        { meeting: { id: "meeting-2" } },
-      ]
+    const meetingsResponse = {
+      data: [
+        { meeting: { id: "meeting-1" }, settings: null },
+        { meeting: { id: "meeting-2" }, settings: null },
+      ],
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    }
 
+    it("should return the authenticated user's meetings", async () => {
       const user = authenticatedUser({
         userId: "user-123",
       })
 
-      mocks.getAllMeetingForUser.mockResolvedValue(meetings)
+      mocks.getAllMeetingForUser.mockResolvedValue(meetingsResponse)
 
-      const req = createRequest({
-        auth: user,
-      })
+      const req = createRequest({ auth: user })
       const res = createResponse()
 
       await getMyMeetings(req, res)
 
       expect(mocks.getAllMeetingForUser).toHaveBeenCalledOnce()
-      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith("user-123")
-      expect(res.json).toHaveBeenCalledWith(meetings)
+      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith(
+        "user-123",
+        expect.anything()
+      )
+      expect(res.json).toHaveBeenCalledWith(meetingsResponse)
     })
 
-    it("should return an empty array when the user has no meetings", async () => {
-      mocks.getAllMeetingForUser.mockResolvedValue([])
+    it("should return an empty paginated result when the user has no meetings", async () => {
+      const emptyResponse = {
+        data: [],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      }
 
+      mocks.getAllMeetingForUser.mockResolvedValue(emptyResponse)
+
+      const req = createRequest()
+      const res = createResponse()
+
+      await getMyMeetings(req, res)
+
+      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith(
+        "user-1",
+        expect.anything()
+      )
+      expect(res.json).toHaveBeenCalledWith(emptyResponse)
+    })
+
+    it("should return 400 when query parameters are invalid", async () => {
       const req = createRequest({
-        auth: authenticatedUser(),
+        query: {
+          page: "-1",
+          limit: "invalid",
+        },
       })
       const res = createResponse()
 
       await getMyMeetings(req, res)
 
-      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith("user-1")
-      expect(res.json).toHaveBeenCalledWith([])
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(mocks.getAllMeetingForUser).not.toHaveBeenCalled()
+    })
+
+    it("should pass pagination and filters to the service", async () => {
+      mocks.getAllMeetingForUser.mockResolvedValue(meetingsResponse)
+
+      const req = createRequest({
+        query: {
+          page: "2",
+          limit: "5",
+          sortBy: "createdAt",
+          sortOrder: "asc",
+          search: "standup",
+        },
+      })
+      const res = createResponse()
+
+      await getMyMeetings(req, res)
+
+      expect(mocks.getAllMeetingForUser).toHaveBeenCalledWith(
+        "user-1",
+        expect.objectContaining({
+          page: 2,
+          limit: 5,
+          sortBy: "createdAt",
+          sortOrder: "asc",
+          search: "standup",
+        })
+      )
     })
   })
 
