@@ -10,6 +10,9 @@ export default mergeConfig(
       setupFiles: ["./tests/setup.ts"],
       testTimeout: 15_000,
       hookTimeout: 15_000,
+      coverage: {
+        exclude: ["src/interfaces/**"],
+      },
     },
   })
 )

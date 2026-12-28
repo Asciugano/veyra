@@ -156,7 +156,16 @@ export type UpdatePartecipantInput = z.infer<typeof updatePartecipantSchema>
 
 export const updateInvitationSchema = z
   .object({
-    status: z.enum(MeetingInvitationStatus),
+    status: z.enum(MeetingInvitationStatus).optional(),
+    expiresAt: z.coerce
+      .date()
+      .refine((date) => date > new Date(), {
+        error: "Expires at must be after now",
+      })
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    error: "At least one field must be provided",
   })
   .strict()
 
@@ -204,3 +213,19 @@ export const createMeetingPartecipantSchema = z
 export type CreateMeetingPartecipantInput = z.infer<
   typeof createMeetingPartecipantSchema
 >
+
+export const createInvitationSchema = z
+  .object({
+    userId: z.string().min(1).optional(),
+    email: z.email().optional(),
+    // TODO: Aggiungere un defaul
+    expiresAt: z.coerce.date().refine((date) => date > new Date(), {
+      error: "Expires at must be after now",
+    }),
+  })
+  .refine((data) => !data.email || !data.userId, {
+    error: "UserId or email must be set",
+  })
+  .strict()
+
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>
