@@ -6,9 +6,25 @@ import {
   type Meeting,
   type MeetingSetting,
 } from "@workspace/db-meetings"
-import { and, eq } from "drizzle-orm"
+import {
+  getMeetingsQuerySchema,
+  type GetMeetingsQuery,
+  type MeetingResponse,
+  type MeetingSettingResponse,
+} from "@workspace/types"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  ilike,
+  lte,
+  or,
+} from "drizzle-orm"
 import type { MeetingRepository as Repository } from "../interfaces/meeting.repository.interface.ts"
-import type { MeetingResponse, MeetingSettingResponse } from "@workspace/types"
 
 function mapMeetingResponse(
   meetingData: Meeting,
@@ -59,28 +75,100 @@ export const MeetingRepository: Repository = {
     return mapMeetingResponse(meetingData, setting)
   },
 
-  async findAllForUser(userId: string) {
-    const result = await db.query.meeting.findMany({
-      with: {
-        setting: true,
-      },
-      where: (fileds, operators) =>
-        operators.exists(
-          db
-            .select()
-            .from(meetingPartecipant)
-            .where(
-              and(
-                eq(meetingPartecipant.meetingId, fileds.id),
-                eq(meetingPartecipant.userId, userId)
-              )
-            )
-        ),
-    })
+  async findAllForUser(
+    userId: string,
+    query: GetMeetingsQuery = getMeetingsQuerySchema.parse({})
+  ) {
+    const {
+      page,
+      limit,
+      search,
+      status,
+      sortBy,
+      sortOrder,
+      startDate,
+      endDate,
+      scheduledAt,
+    } = query
 
-    return result.map(({ setting, ...meetingData }) =>
-      mapMeetingResponse(meetingData, setting)
-    )
+    const condictions = [
+      exists(
+        db
+          .select()
+          .from(meetingPartecipant)
+          .where(
+            and(
+              eq(meetingPartecipant.meetingId, meeting.id),
+              eq(meetingPartecipant.userId, userId)
+            )
+          )
+      ),
+    ]
+
+    if (status) condictions.push(eq(meeting.status, status))
+
+    if (search) {
+      const searchCondiction = or(
+        ilike(meeting.title, `%${search}%`),
+        ilike(meeting.description, `%${search}%`)
+      )
+
+      if (searchCondiction) condictions.push(searchCondiction)
+    }
+
+    if (startDate) condictions.push(gte(meeting.scheduledAt, startDate))
+
+    if (endDate) condictions.push(lte(meeting.scheduledAt, endDate))
+
+    if (scheduledAt) condictions.push(eq(meeting.scheduledAt, scheduledAt))
+
+    const sortColumn = {
+      createdAt: meeting.createdAt,
+      updatedAt: meeting.updatedAt,
+      startTime: meeting.startedAt,
+      scheduledAt: meeting.scheduledAt,
+      endTime: meeting.endedAt,
+    }[sortBy]
+
+    const orderBy = sortOrder === "asc" ? asc(sortColumn) : desc(sortColumn)
+
+    const offset = (page - 1) * limit
+
+    const [result, totalResult] = await Promise.all([
+      db.query.meeting.findMany({
+        with: {
+          setting: true,
+        },
+        where: and(...condictions),
+        orderBy: [orderBy],
+        limit,
+        offset,
+      }),
+
+      db
+        .select({
+          total: count(),
+        })
+        .from(meeting)
+        .where(and(...condictions)),
+    ])
+
+    const total = totalResult[0]?.total ?? 0
+    const totalPages = Math.ceil(total / limit)
+
+    return {
+      data: result.map(({ setting, ...meetingData }) =>
+        mapMeetingResponse(meetingData, setting)
+      ),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    }
   },
 
   async create(data) {

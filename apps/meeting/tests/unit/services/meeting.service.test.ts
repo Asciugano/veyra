@@ -3,6 +3,7 @@ import type {
   CreateMeetingInput,
   Meeting,
   MeetingResponse,
+  MeetingsResponse,
   UpdateMeetingInput,
 } from "@workspace/types"
 import type { MeetingRepository } from "../../../src/interfaces/meeting.repository.interface.ts"
@@ -170,26 +171,73 @@ describe("MeetingService", () => {
   })
 
   describe("getAllMeetingForUser", () => {
-    it("should return meetings belonging to the user", async () => {
-      const meetings = [
-        { meeting: { id: "meeting-1" }, settings: null },
-      ] as unknown as MeetingResponse[]
+    const meetingsResponse: MeetingsResponse = {
+      data: [
+        {
+          meeting: { id: "meeting-1" },
+          settings: null,
+        },
+      ] as MeetingResponse[],
+      pagination: {
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    }
 
-      vi.mocked(repository.findAllForUser).mockResolvedValue(meetings)
+    it("should return meetings belonging to the user", async () => {
+      vi.mocked(repository.findAllForUser).mockResolvedValue(meetingsResponse)
 
       const result = await service.getAllMeetingForUser("user-1")
 
       expect(repository.findAllForUser).toHaveBeenCalledOnce()
-      expect(repository.findAllForUser).toHaveBeenCalledWith("user-1")
-      expect(result).toBe(meetings)
+      expect(repository.findAllForUser).toHaveBeenCalledWith(
+        "user-1",
+        undefined
+      )
+      expect(result).toBe(meetingsResponse)
     })
 
-    it("should return an empty array when the user has no meetings", async () => {
-      vi.mocked(repository.findAllForUser).mockResolvedValue([])
+    it("should return an empty paginated response when the user has no meetings", async () => {
+      const emptyResponse: MeetingsResponse = {
+        data: [],
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      }
+
+      vi.mocked(repository.findAllForUser).mockResolvedValue(emptyResponse)
 
       const result = await service.getAllMeetingForUser("user-1")
 
-      expect(result).toEqual([])
+      expect(result).toEqual(emptyResponse)
+      expect(result.data).toHaveLength(0)
+      expect(result.pagination.total).toBe(0)
+    })
+
+    it("should pass query parameters to repository", async () => {
+      const query = {
+        page: 2,
+        limit: 20,
+        sortBy: "scheduledAt",
+        sortOrder: "desc",
+        search: "standup",
+      } as const
+
+      vi.mocked(repository.findAllForUser).mockResolvedValue(meetingsResponse)
+
+      const result = await service.getAllMeetingForUser("user-1", query)
+
+      expect(repository.findAllForUser).toHaveBeenCalledWith("user-1", query)
+      expect(result).toBe(meetingsResponse)
     })
 
     it("should propagate repository errors", async () => {
