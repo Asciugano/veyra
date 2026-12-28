@@ -191,3 +191,16 @@ export const getMeetingsQuerySchema = z
   )
 
 export type GetMeetingsQuery = z.infer<typeof getMeetingsQuerySchema>
+
+export const createMeetingPartecipantSchema = z
+  .object({
+    userId: z.string().min(1),
+
+    role: z.enum(MeetingPartecipantRole).optional(),
+    status: z.enum(MeetingPartecipantStatus).optional(),
+  })
+  .strict()
+
+export type CreateMeetingPartecipantInput = z.infer<
+  typeof createMeetingPartecipantSchema
+>
