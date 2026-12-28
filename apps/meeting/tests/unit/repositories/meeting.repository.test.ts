@@ -138,7 +138,7 @@ const updateData = {
   title: "Updated Meeting",
 } as Parameters<Repository["update"]>[1]
 
-function mockSelectQueries(total = 1) {
+function mockSelectQueries(total = 1, countResult?: { total: number }[]) {
   const participantQuery = {
     from: vi.fn(),
     where: vi.fn(),
@@ -153,7 +153,7 @@ function mockSelectQueries(total = 1) {
   }
 
   countQuery.from.mockReturnValue(countQuery)
-  countQuery.where.mockResolvedValue([{ total }])
+  countQuery.where.mockResolvedValue(countResult ?? [{ total }])
 
   mocks.db.select
     .mockReturnValueOnce(participantQuery)
@@ -452,6 +452,54 @@ describe("MeetingRepository", () => {
           where: expect.anything(),
         })
       )
+    })
+
+    it("should apply all filters and descending sorting", async () => {
+      mockSelectQueries(20)
+
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      const query = {
+        page: 1,
+        limit: 5,
+        search: "Test",
+        status: "SCHEDULED",
+        sortBy: "updatedAt",
+        sortOrder: "desc",
+        startDate: new Date("2026-12-01T00:00:00.000Z"),
+        endDate: new Date("2026-12-31T23:59:59.999Z"),
+        scheduledAt: new Date("2026-12-25T10:00:00.000Z"),
+      } as const
+
+      const result = await repository.findAllForUser("user-1", query)
+
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 5,
+        total: 20,
+        totalPages: 4,
+        hasNextPage: true,
+        hasPreviousPage: false,
+      })
+
+      expect(mocks.db.query.meeting.findMany).toHaveBeenCalledOnce()
+    })
+
+    it("should default total to zero when count query returns no results", async () => {
+      mockSelectQueries(0, [])
+
+      mocks.db.query.meeting.findMany.mockResolvedValue([])
+
+      const result = await repository.findAllForUser("user-1")
+
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      })
     })
   })
 

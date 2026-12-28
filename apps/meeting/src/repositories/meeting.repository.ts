@@ -107,14 +107,13 @@ export const MeetingRepository: Repository = {
 
     if (status) condictions.push(eq(meeting.status, status))
 
-    if (search) {
-      const searchCondiction = or(
-        ilike(meeting.title, `%${search}%`),
-        ilike(meeting.description, `%${search}%`)
+    if (search)
+      condictions.push(
+        or(
+          ilike(meeting.title, `%${search}%`),
+          ilike(meeting.description, `%${search}%`)
+        )!
       )
-
-      if (searchCondiction) condictions.push(searchCondiction)
-    }
 
     if (startDate) condictions.push(gte(meeting.scheduledAt, startDate))
 
